@@ -106,12 +106,13 @@ export const DespachoScreen: React.FC = () => {
       </View>
 
       {/* Filtro 1: Todos | Mesa | Para llevar | Personas (Feria) */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filterRow}
-        style={styles.filterScroll}
-      >
+      <View style={styles.filterWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+          style={styles.filterScroll}
+        >
         <TouchableOpacity
           style={[
             styles.filterChip,
@@ -207,7 +208,8 @@ export const DespachoScreen: React.FC = () => {
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
+        </ScrollView>
+      </View>
 
       {/* Filtro 2: Todos los platos | Solo Sopas | Solo Segundos */}
       <View style={styles.dishTabsRow}>
@@ -236,6 +238,7 @@ export const DespachoScreen: React.FC = () => {
       </View>
 
       <FlatList
+        style={styles.list}
         key={`cols-${numColumns}`}
         numColumns={numColumns}
         columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
@@ -283,6 +286,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAF8F5',
   },
   topBar: {
+    flexShrink: 0,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -331,22 +335,29 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.textSecondary,
   },
+  filterWrap: {
+    flexShrink: 0,
+    marginTop: 4,
+    marginBottom: 2,
+  },
   filterScroll: {
-    maxHeight: 46,
-    marginTop: 6,
+    flexGrow: 0,
+    flexShrink: 0,
   },
   filterRow: {
     paddingHorizontal: 14,
+    paddingVertical: 6,
     gap: 8,
     alignItems: 'center',
   },
   filterChip: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     backgroundColor: COLORS.surface,
     paddingHorizontal: 13,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -365,13 +376,18 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   dishTabsRow: {
+    flexShrink: 0,
     flexDirection: 'row',
     marginHorizontal: 14,
-    marginTop: 8,
+    marginTop: 4,
+    marginBottom: 4,
     backgroundColor: COLORS.surfaceMuted,
     borderRadius: 999,
     padding: 4,
     gap: 4,
+  },
+  list: {
+    flex: 1,
   },
   dishTab: {
     flex: 1,

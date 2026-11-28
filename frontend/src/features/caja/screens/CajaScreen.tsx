@@ -434,11 +434,11 @@ const styles = StyleSheet.create({
   },
   filterScroll: {
     flexGrow: 0,
-    maxHeight: 48,
+    flexShrink: 0,
   },
   filterRow: {
     gap: 8,
-    paddingVertical: 2,
+    paddingVertical: 6,
     alignItems: 'center',
   },
   filterChip: {

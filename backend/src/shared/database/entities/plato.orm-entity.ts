@@ -1,0 +1,31 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+} from 'typeorm';
+
+export type TipoPlato = 'SOPA' | 'SEGUNDO';
+
+@Entity('platos')
+export class PlatoOrmEntity {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ type: 'varchar', length: 120 })
+  nombre: string;
+
+  @Column({ type: 'varchar', length: 20 })
+  tipo: TipoPlato;
+
+  @Column({ name: 'activo_hoy', type: 'boolean', default: false })
+  activoHoy: boolean;
+
+  @Column({ type: 'boolean', default: false })
+  agotado: boolean;
+
+  @Column({ name: 'precio_almuerzo', type: 'double precision', default: 15 })
+  precioAlmuerzo: number;
+
+  @Column({ name: 'precio_suelto', type: 'double precision', default: 12 })
+  precioSuelto: number;
+}

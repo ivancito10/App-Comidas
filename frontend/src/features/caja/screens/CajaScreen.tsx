@@ -1,0 +1,562 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { apiClient } from '../../../core/api/axios.client';
+import { Pedido } from '../../../types/pedido.types';
+import { CobrarModal } from '../../../components/CobrarModal';
+import { CARD_SHADOW, COLORS } from '../../../theme/theme';
+
+type CajaFilter =
+  | { kind: 'TODOS' }
+  | { kind: 'MESA' }
+  | { kind: 'LLEVAR' }
+  | { kind: 'VENDEDOR'; nombre: string };
+
+export const CajaScreen: React.FC = () => {
+  const [pedidosHoy, setPedidosHoy] = useState<Pedido[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedPedido, setSelectedPedido] = useState<Pedido | null>(null);
+  const [filter, setFilter] = useState<CajaFilter>({ kind: 'TODOS' });
+
+  const fetchHoy = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data } = await apiClient.get<Pedido[]>('/pedidos/hoy');
+      setPedidosHoy(data);
+    } catch {
+      Alert.alert('Error', 'No se pudo cargar el resumen de caja.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchHoy();
+  }, [fetchHoy]);
+
+  const vendedores = useMemo(() => {
+    const names = new Set<string>();
+    for (const p of pedidosHoy) {
+      if (p.vendedorNombre) names.add(p.vendedorNombre);
+    }
+    return Array.from(names);
+  }, [pedidosHoy]);
+
+  const filteredPedidos = useMemo(() => {
+    return pedidosHoy.filter((p) => {
+      if (filter.kind === 'MESA') return p.modalidad === 'MESA';
+      if (filter.kind === 'LLEVAR') return p.modalidad === 'LLEVAR';
+      if (filter.kind === 'VENDEDOR') return p.vendedorNombre === filter.nombre;
+      return true;
+    });
+  }, [pedidosHoy, filter]);
+
+  const stats = useMemo(() => {
+    let totalVendido = 0;
+    let totalCobrado = 0;
+    let totalPorCobrar = 0;
+    let totalPlatos = 0;
+    const platosMap: Record<string, number> = {};
+
+    for (const p of filteredPedidos) {
+      const monto = Number(p.totalFinal ?? p.totalCalculado ?? 0);
+      totalVendido += monto;
+      if (p.pagado) totalCobrado += monto;
+      else totalPorCobrar += monto;
+
+      for (const it of p.items) {
+        if (it.sopaNombre) {
+          totalPlatos += it.cantidad;
+          platosMap[it.sopaNombre] = (platosMap[it.sopaNombre] ?? 0) + it.cantidad;
+        }
+        if (it.segundoNombre) {
+          totalPlatos += it.cantidad;
+          platosMap[it.segundoNombre] =
+            (platosMap[it.segundoNombre] ?? 0) + it.cantidad;
+        }
+      }
+    }
+
+    const platosList = Object.entries(platosMap).sort((a, b) => b[1] - a[1]);
+    return {
+      totalVendido,
+      totalCobrado,
+      totalPorCobrar,
+      totalPlatos,
+      platosList,
+    };
+  }, [filteredPedidos]);
+
+  const handleConfirmCobro = async (payment: {
+    totalFinal: number;
+    montoPagado: number | null;
+    cambio: number | null;
+  }) => {
+    if (!selectedPedido) return;
+    try {
+      const { data } = await apiClient.patch<Pedido>(
+        `/pedidos/${selectedPedido.id}/cobrar`,
+        payment,
+      );
+      setPedidosHoy((prev) => prev.map((p) => (p.id === data.id ? data : p)));
+      setSelectedPedido(null);
+    } catch {
+      Alert.alert('Error', 'No se pudo registrar el cobro.');
+    }
+  };
+
+  const filterTitle =
+    filter.kind === 'TODOS'
+      ? 'TOTAL VENDIDO HOY'
+      : filter.kind === 'MESA'
+        ? 'TOTAL MESA HOY'
+        : filter.kind === 'LLEVAR'
+          ? 'TOTAL PARA LLEVAR HOY'
+          : `TOTAL ${filter.nombre.toUpperCase()} HOY`;
+
+  return (
+    <ScrollView
+      style={styles.root}
+      contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl
+          refreshing={loading}
+          onRefresh={fetchHoy}
+          tintColor={COLORS.primary}
+        />
+      }
+    >
+      {/* Filtros: Todos | Mesa | Para llevar | Personas (Feria) */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterRow}
+      >
+        <TouchableOpacity
+          style={[
+            styles.filterChip,
+            filter.kind === 'TODOS' && styles.filterChipActive,
+          ]}
+          onPress={() => setFilter({ kind: 'TODOS' })}
+        >
+          <Text
+            style={[
+              styles.filterChipText,
+              filter.kind === 'TODOS' && styles.filterChipTextActive,
+            ]}
+          >
+            Todos
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.filterChip,
+            filter.kind === 'MESA' && {
+              backgroundColor: COLORS.info,
+              borderColor: COLORS.info,
+            },
+          ]}
+          onPress={() => setFilter({ kind: 'MESA' })}
+        >
+          <Ionicons
+            name="restaurant-outline"
+            size={13}
+            color={filter.kind === 'MESA' ? '#FFFFFF' : COLORS.info}
+          />
+          <Text
+            style={[
+              styles.filterChipText,
+              filter.kind === 'MESA' && styles.filterChipTextActive,
+            ]}
+          >
+            Mesa
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.filterChip,
+            filter.kind === 'LLEVAR' && styles.filterChipActive,
+          ]}
+          onPress={() => setFilter({ kind: 'LLEVAR' })}
+        >
+          <Ionicons
+            name="bag-handle-outline"
+            size={13}
+            color={filter.kind === 'LLEVAR' ? '#FFFFFF' : COLORS.primary}
+          />
+          <Text
+            style={[
+              styles.filterChipText,
+              filter.kind === 'LLEVAR' && styles.filterChipTextActive,
+            ]}
+          >
+            Para llevar
+          </Text>
+        </TouchableOpacity>
+
+        {vendedores.map((nombre) => {
+          const active =
+            filter.kind === 'VENDEDOR' && filter.nombre === nombre;
+          return (
+            <TouchableOpacity
+              key={nombre}
+              style={[
+                styles.filterChip,
+                active && {
+                  backgroundColor: COLORS.success,
+                  borderColor: COLORS.success,
+                },
+              ]}
+              onPress={() => setFilter({ kind: 'VENDEDOR', nombre })}
+            >
+              <Ionicons
+                name="person-outline"
+                size={13}
+                color={active ? '#FFFFFF' : COLORS.success}
+              />
+              <Text
+                style={[
+                  styles.filterChipText,
+                  active && styles.filterChipTextActive,
+                ]}
+              >
+                {nombre}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {/* KPIs principales */}
+      <View style={styles.heroSummary}>
+        <View style={styles.heroLeft}>
+          <Text style={styles.heroLabel}>{filterTitle}</Text>
+          <Text style={styles.heroTotal}>{stats.totalVendido} Bs</Text>
+          <Text style={styles.heroSub}>
+            {filteredPedidos.length} pedidos • {stats.totalPlatos} platos servidos
+          </Text>
+        </View>
+        <View style={styles.heroIcon}>
+          <Ionicons name="wallet" size={32} color={COLORS.primary} />
+        </View>
+      </View>
+
+      <View style={styles.kpiRow}>
+        <View style={[styles.kpiCard, { backgroundColor: COLORS.successSoft }]}>
+          <Text style={[styles.kpiLabel, { color: COLORS.success }]}>Cobrado</Text>
+          <Text style={[styles.kpiVal, { color: COLORS.success }]}>
+            {stats.totalCobrado} Bs
+          </Text>
+        </View>
+        <View style={[styles.kpiCard, { backgroundColor: COLORS.warningSoft }]}>
+          <Text style={[styles.kpiLabel, { color: COLORS.warning }]}>
+            Por cobrar
+          </Text>
+          <Text style={[styles.kpiVal, { color: COLORS.warning }]}>
+            {stats.totalPorCobrar} Bs
+          </Text>
+        </View>
+      </View>
+
+      {/* Cantidad vendida por plato */}
+      {stats.platosList.length > 0 && (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Cantidad vendida por plato</Text>
+          <View style={styles.platosGrid}>
+            {stats.platosList.map(([nombre, qty]) => (
+              <View key={nombre} style={styles.platoPill}>
+                <Text style={styles.platoQty}>{qty}x</Text>
+                <Text style={styles.platoNombre}>{nombre}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+
+      {/* Lista de pedidos filtrados */}
+      <Text style={styles.sectionTitle}>
+        Pedidos ({filteredPedidos.length})
+      </Text>
+
+      {filteredPedidos.map((p) => {
+        const monto = Number(p.totalFinal ?? p.totalCalculado ?? 0);
+        return (
+          <View key={p.id} style={styles.orderCard}>
+            <View style={styles.orderTop}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.orderRef}>
+                  {p.referencia || p.modalidad}
+                  {p.vendedorNombre ? ` • ${p.vendedorNombre}` : ''}
+                </Text>
+                <Text style={styles.orderMeta}>
+                  {p.modalidad} •{' '}
+                  {new Date(p.creadoEn).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </Text>
+              </View>
+
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={styles.orderMonto}>{monto} Bs</Text>
+                <View
+                  style={[
+                    styles.statusPill,
+                    {
+                      backgroundColor: p.pagado
+                        ? COLORS.successSoft
+                        : COLORS.warningSoft,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.statusText,
+                      { color: p.pagado ? COLORS.success : COLORS.warning },
+                    ]}
+                  >
+                    {p.pagado ? 'Pagado' : 'Por cobrar'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {p.pagado && p.cambio !== null && p.cambio !== undefined ? (
+              <Text style={styles.cambioInfo}>
+                Pagó con {p.montoPagado} Bs • Cambio: {p.cambio} Bs
+              </Text>
+            ) : null}
+
+            {!p.pagado && (
+              <TouchableOpacity
+                style={styles.cobrarBtn}
+                onPress={() => setSelectedPedido(p)}
+              >
+                <Ionicons name="cash-outline" size={16} color="#FFFFFF" />
+                <Text style={styles.cobrarBtnText}>Cobrar ahora</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        );
+      })}
+
+      <CobrarModal
+        visible={Boolean(selectedPedido)}
+        totalCalculado={Number(
+          selectedPedido?.totalFinal ?? selectedPedido?.totalCalculado ?? 0,
+        )}
+        title={`Cobrar ${selectedPedido?.referencia || 'Pedido'}`}
+        onClose={() => setSelectedPedido(null)}
+        onConfirm={handleConfirmCobro}
+      />
+    </ScrollView>
+  );
+};
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: '#FAF8F5',
+  },
+  content: {
+    padding: 14,
+    paddingBottom: 32,
+    gap: 12,
+  },
+  filterRow: {
+    gap: 8,
+    paddingVertical: 2,
+    alignItems: 'center',
+  },
+  filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  filterChipActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  filterChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  filterChipTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  heroSummary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#1C1613',
+    borderRadius: 22,
+    padding: 18,
+    ...CARD_SHADOW,
+  },
+  heroLeft: {
+    gap: 4,
+  },
+  heroLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FB923C',
+    letterSpacing: 0.8,
+  },
+  heroTotal: {
+    fontSize: 32,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  heroSub: {
+    fontSize: 12,
+    color: '#D6D3D1',
+    fontWeight: '600',
+  },
+  heroIcon: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: 'rgba(249,83,30,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  kpiCard: {
+    flex: 1,
+    borderRadius: 16,
+    padding: 14,
+    gap: 4,
+  },
+  kpiLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  kpiVal: {
+    fontSize: 22,
+    fontWeight: '900',
+  },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    padding: 14,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+    ...CARD_SHADOW,
+  },
+  cardTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  platosGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  platoPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  platoQty: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: COLORS.primary,
+  },
+  platoNombre: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: COLORS.text,
+    marginTop: 4,
+  },
+  orderCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    padding: 14,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+    ...CARD_SHADOW,
+  },
+  orderTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  orderRef: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  orderMeta: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  orderMonto: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: COLORS.text,
+  },
+  statusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    marginTop: 2,
+  },
+  statusText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  cambioInfo: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  cobrarBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: COLORS.primary,
+    paddingVertical: 10,
+    borderRadius: 999,
+    marginTop: 2,
+  },
+  cobrarBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+});

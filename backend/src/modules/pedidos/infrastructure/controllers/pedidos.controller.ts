@@ -1,0 +1,48 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { CobrarPedidoDto, CreatePedidoDto } from '../../application/dtos/create-pedido.dto';
+import { CreatePedidoUseCase } from '../../application/use-cases/create-pedido.use-case';
+import { DespacharPedidoUseCase } from '../../application/use-cases/despachar-pedido.use-case';
+import { GetColaCocinaUseCase } from '../../application/use-cases/get-cola-cocina.use-case';
+import { PedidoRepositoryPort } from '../../domain/ports/pedido.repository.port';
+
+@Controller('pedidos')
+export class PedidosController {
+  constructor(
+    private readonly createPedidoUseCase: CreatePedidoUseCase,
+    private readonly despacharPedidoUseCase: DespacharPedidoUseCase,
+    private readonly getColaCocinaUseCase: GetColaCocinaUseCase,
+    private readonly pedidoRepo: PedidoRepositoryPort,
+  ) {}
+
+  @Post()
+  create(@Body() dto: CreatePedidoDto) {
+    return this.createPedidoUseCase.execute(dto);
+  }
+
+  @Get('cola')
+  getColaCocina() {
+    return this.getColaCocinaUseCase.execute();
+  }
+
+  @Get('hoy')
+  getHoy() {
+    return this.pedidoRepo.findToday();
+  }
+
+  @Patch(':id/despachar')
+  despachar(@Param('id', ParseUUIDPipe) id: string) {
+    return this.despacharPedidoUseCase.execute(id);
+  }
+
+  @Patch(':id/cobrar')
+  cobrar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CobrarPedidoDto,
+  ) {
+    return this.pedidoRepo.cobrar(id, {
+      totalFinal: dto.totalFinal,
+      montoPagado: dto.montoPagado ?? null,
+      cambio: dto.cambio ?? null,
+    });
+  }
+}

@@ -1,0 +1,35 @@
+import { Guarnicion, ModalidadPedido, Pedido } from '../entities/pedido.entity';
+
+export interface CreatePedidoInput {
+  modalidad: ModalidadPedido;
+  referencia: string | null;
+  vendedorNombre?: string | null;
+  totalCalculado?: number;
+  totalFinal?: number;
+  montoPagado?: number | null;
+  cambio?: number | null;
+  pagado?: boolean;
+  items: Array<{
+    sopaId: string | null;
+    segundoId: string | null;
+    guarnicion: Guarnicion | null;
+    notas: string[];
+    cantidad: number;
+  }>;
+}
+
+export interface CobrarPedidoInput {
+  totalFinal: number;
+  montoPagado: number | null;
+  cambio: number | null;
+}
+
+export abstract class PedidoRepositoryPort {
+  abstract create(input: CreatePedidoInput): Promise<Pedido>;
+  abstract findPendientes(): Promise<Pedido[]>;
+  abstract findToday(): Promise<Pedido[]>;
+  abstract findById(id: string): Promise<Pedido | null>;
+  abstract markDespachado(id: string): Promise<Pedido>;
+  abstract cobrar(id: string, input: CobrarPedidoInput): Promise<Pedido>;
+  abstract countToday(): Promise<number>;
+}

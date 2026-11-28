@@ -1,0 +1,279 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Modal,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { CARD_SHADOW, COLORS, SOFT_SHADOW } from '../theme/theme';
+
+interface CobrarModalProps {
+  visible: boolean;
+  totalCalculado: number;
+  title?: string;
+  confirmLabel?: string;
+  onClose: () => void;
+  onConfirm: (result: {
+    totalFinal: number;
+    montoPagado: number | null;
+    cambio: number | null;
+  }) => void;
+}
+
+const QUICK_BILLS = [10, 20, 50, 100, 200];
+
+export const CobrarModal: React.FC<CobrarModalProps> = ({
+  visible,
+  totalCalculado,
+  title = 'Cobrar Pedido',
+  confirmLabel = 'Confirmar Cobro',
+  onClose,
+  onConfirm,
+}) => {
+  const [precioFinalInput, setPrecioFinalInput] = useState('');
+  const [pagaConInput, setPagaConInput] = useState('');
+
+  useEffect(() => {
+    if (visible) {
+      setPrecioFinalInput(String(totalCalculado));
+      setPagaConInput(String(totalCalculado));
+    }
+  }, [visible, totalCalculado]);
+
+  const totalFinal = Math.max(0, Number(precioFinalInput) || 0);
+  const montoPagado =
+    pagaConInput.trim() === '' ? null : Math.max(0, Number(pagaConInput) || 0);
+  const cambio = montoPagado !== null ? montoPagado - totalFinal : null;
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.overlay}>
+        <View style={styles.card}>
+          <View style={styles.header}>
+            <View style={styles.iconWrap}>
+              <Ionicons name="cash-outline" size={22} color={COLORS.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>{title}</Text>
+              <Text style={styles.subtitle}>
+                Calculado: {totalCalculado} Bs
+              </Text>
+            </View>
+            <TouchableOpacity onPress={onClose}>
+              <Ionicons name="close" size={22} color={COLORS.textSecondary} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.field}>
+            <Text style={styles.label}>Precio final a cobrar (Bs) — editable para rebaja</Text>
+            <TextInput
+              style={styles.input}
+              value={precioFinalInput}
+              onChangeText={setPrecioFinalInput}
+              keyboardType="numeric"
+              placeholder="0"
+            />
+          </View>
+
+          <View style={styles.field}>
+            <Text style={styles.label}>Con cuánto paga (Bs)</Text>
+            <View style={styles.billsRow}>
+              <TouchableOpacity
+                style={styles.billChip}
+                onPress={() => setPagaConInput(String(totalFinal))}
+              >
+                <Text style={styles.billChipText}>Exacto</Text>
+              </TouchableOpacity>
+              {QUICK_BILLS.map((bill) => (
+                <TouchableOpacity
+                  key={bill}
+                  style={styles.billChip}
+                  onPress={() => setPagaConInput(String(bill))}
+                >
+                  <Text style={styles.billChipText}>{bill} Bs</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput
+              style={styles.input}
+              value={pagaConInput}
+              onChangeText={setPagaConInput}
+              keyboardType="numeric"
+              placeholder="Monto recibido"
+            />
+          </View>
+
+          {cambio !== null && (
+            <View
+              style={[
+                styles.cambioBox,
+                {
+                  backgroundColor:
+                    cambio >= 0 ? COLORS.successSoft : COLORS.dangerSoft,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.cambioLabel,
+                  { color: cambio >= 0 ? COLORS.success : COLORS.danger },
+                ]}
+              >
+                {cambio >= 0 ? 'Cambio a devolver:' : 'Falta por pagar:'}
+              </Text>
+              <Text
+                style={[
+                  styles.cambioValue,
+                  { color: cambio >= 0 ? COLORS.success : COLORS.danger },
+                ]}
+              >
+                {Math.abs(cambio)} Bs
+              </Text>
+            </View>
+          )}
+
+          <View style={styles.actions}>
+            <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
+              <Text style={styles.cancelText}>Cancelar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.confirmBtn}
+              onPress={() =>
+                onConfirm({
+                  totalFinal,
+                  montoPagado,
+                  cambio: cambio !== null && cambio >= 0 ? cambio : 0,
+                })
+              }
+            >
+              <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
+              <Text style={styles.confirmText}>{confirmLabel}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(24,24,27,0.55)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 24,
+    padding: 20,
+    gap: 14,
+    ...CARD_SHADOW,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  iconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: COLORS.text,
+  },
+  subtitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  field: {
+    gap: 6,
+  },
+  label: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  input: {
+    backgroundColor: COLORS.bg,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  billsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  billChip: {
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  billChipText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.primaryDark,
+  },
+  cambioBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 14,
+    borderRadius: 16,
+  },
+  cambioLabel: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  cambioValue: {
+    fontSize: 22,
+    fontWeight: '900',
+  },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 4,
+  },
+  cancelBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  cancelText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  confirmBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderRadius: 999,
+    ...SOFT_SHADOW,
+  },
+  confirmText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+});

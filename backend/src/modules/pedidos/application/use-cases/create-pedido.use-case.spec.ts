@@ -1,0 +1,85 @@
+import { BadRequestException } from '@nestjs/common';
+import { CreatePedidoUseCase } from './create-pedido.use-case';
+import { PedidoRepositoryPort } from '../../domain/ports/pedido.repository.port';
+import { NotifierPort } from '../../domain/ports/notifier.port';
+import { Pedido } from '../../domain/entities/pedido.entity';
+
+describe('CreatePedidoUseCase', () => {
+  let useCase: CreatePedidoUseCase;
+  let repo: jest.Mocked<PedidoRepositoryPort>;
+  let notifier: jest.Mocked<NotifierPort>;
+
+  beforeEach(() => {
+    repo = {
+      create: jest.fn(),
+      findPendientes: jest.fn(),
+      findToday: jest.fn(),
+      findById: jest.fn(),
+      markDespachado: jest.fn(),
+      cobrar: jest.fn(),
+      countToday: jest.fn().mockResolvedValue(4),
+    };
+    notifier = {
+      notifyNuevoPedido: jest.fn(),
+      notifyPedidoDespachado: jest.fn(),
+    };
+    useCase = new CreatePedidoUseCase(repo, notifier);
+  });
+
+  it('creates an order with auto-correlative reference and notifies kitchen', async () => {
+    const saved = new Pedido('p-1', 'FERIA', 'Ticket #5', 'PENDIENTE', new Date(), [
+      {
+        sopaId: 'sopa-1',
+        segundoId: 'seg-1',
+        guarnicion: 'ARROZ',
+        notas: ['Sin llajwa'],
+        cantidad: 1,
+      },
+    ]);
+    repo.create.mockResolvedValue(saved);
+
+    const result = await useCase.execute({
+      modalidad: 'FERIA',
+      items: [
+        {
+          sopaId: 'sopa-1',
+          segundoId: 'seg-1',
+          guarnicion: 'ARROZ',
+          notas: ['Sin llajwa'],
+        },
+      ],
+    });
+
+    expect(repo.create).toHaveBeenCalledWith({
+      modalidad: 'FERIA',
+      referencia: 'Ticket #5',
+      vendedorNombre: null,
+      totalCalculado: 0,
+      totalFinal: 0,
+      montoPagado: null,
+      cambio: null,
+      pagado: false,
+      items: [
+        {
+          sopaId: 'sopa-1',
+          segundoId: 'seg-1',
+          guarnicion: 'ARROZ',
+          notas: ['Sin llajwa'],
+          cantidad: 1,
+        },
+      ],
+    });
+    expect(notifier.notifyNuevoPedido).toHaveBeenCalledWith(saved);
+    expect(result.referencia).toBe('Ticket #5');
+  });
+
+  it('throws BadRequestException if an item has neither sopa nor segundo', async () => {
+    await expect(
+      useCase.execute({
+        modalidad: 'MESA',
+        referencia: 'Mesa 2',
+        items: [{ notas: ['Sin llajwa'] }],
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+});

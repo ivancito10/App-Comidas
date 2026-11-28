@@ -1,0 +1,106 @@
+import { useCallback, useEffect, useState } from 'react';
+import * as Speech from 'expo-speech';
+import * as Haptics from 'expo-haptics';
+import { apiClient } from '../../../core/api/axios.client';
+import { socketService } from '../../../core/socket/socket.service';
+import { Pedido } from '../../../types/pedido.types';
+
+function formatPedidoSpeech(pedido: Pedido): string {
+  const modLabel =
+    pedido.modalidad === 'LLEVAR'
+      ? 'para llevar'
+      : pedido.modalidad === 'FERIA'
+        ? 'de feria'
+        : 'de mesa';
+
+  const parts = pedido.items.map((item) => {
+    const qty = item.cantidad > 1 ? `${item.cantidad} ` : '';
+    const seg = item.segundoNombre
+      ? `${item.segundoNombre}${item.guarnicion ? ` con ${item.guarnicion.toLowerCase()}` : ''}`
+      : '';
+    if (item.sopaNombre && seg) {
+      return `${qty}${item.sopaNombre} y ${seg}`;
+    }
+    if (seg) {
+      return `${qty}${seg}`;
+    }
+    if (item.sopaNombre) {
+      return `${qty}${item.sopaNombre}`;
+    }
+    return `${qty}plato`;
+  });
+
+  const vendorPart = pedido.vendedorNombre ? ` de ${pedido.vendedorNombre}` : '';
+  const refPart = pedido.referencia ? `, ${pedido.referencia}` : '';
+  return `Nuevo pedido${vendorPart} ${modLabel}${refPart}: ${parts.join(', ')}`;
+}
+
+export function useColaCocina() {
+  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [dispatchingId, setDispatchingId] = useState<string | null>(null);
+
+  const fetchCola = useCallback(async () => {
+    try {
+      const { data } = await apiClient.get<Pedido[]>('/pedidos/cola');
+      setPedidos(data);
+    } catch {
+      // Keep existing state on network hiccup
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchCola();
+
+    const unsubNuevo = socketService.onNuevoPedido((pedido) => {
+      setPedidos((prev) => {
+        if (prev.some((p) => p.id === pedido.id)) return prev;
+        return [...prev, pedido];
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      if (voiceEnabled) {
+        Speech.speak(formatPedidoSpeech(pedido), { language: 'es-ES', rate: 1.0 });
+      }
+    });
+
+    const unsubDespachado = socketService.onPedidoDespachado((pedido) => {
+      setPedidos((prev) => prev.filter((p) => p.id !== pedido.id));
+    });
+
+    const unsubConn = socketService.onConnectionChange((connected) => {
+      if (connected) {
+        fetchCola();
+      }
+    });
+
+    return () => {
+      unsubNuevo();
+      unsubDespachado();
+      unsubConn();
+    };
+  }, [fetchCola, voiceEnabled]);
+
+  const despacharPedido = async (id: string) => {
+    setDispatchingId(id);
+    try {
+      await apiClient.patch(`/pedidos/${id}/despachar`);
+      setPedidos((prev) => prev.filter((p) => p.id !== id));
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    } finally {
+      setDispatchingId(null);
+    }
+  };
+
+  return {
+    pedidos,
+    loading,
+    voiceEnabled,
+    setVoiceEnabled,
+    dispatchingId,
+    despacharPedido,
+    refreshCola: fetchCola,
+  };
+}

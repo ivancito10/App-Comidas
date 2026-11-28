@@ -1,0 +1,333 @@
+import React from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ModalidadPedido, Pedido } from '../../../types/pedido.types';
+import { CARD_SHADOW, COLORS } from '../../../theme/theme';
+
+export type DishFilter = 'TODOS' | 'SOPAS' | 'SEGUNDOS';
+
+interface PedidoCardProps {
+  pedido: Pedido;
+  onDespachar: (id: string) => void;
+  dispatching?: boolean;
+  dishFilter?: DishFilter;
+}
+
+const MODALIDAD_STYLES: Record<
+  ModalidadPedido,
+  {
+    accent: string;
+    softBg: string;
+    badgeText: string;
+    label: string;
+    icon: keyof typeof Ionicons.glyphMap;
+  }
+> = {
+  MESA: {
+    accent: COLORS.info,
+    softBg: COLORS.infoSoft,
+    badgeText: '#1E40AF',
+    label: 'MESA • Plato',
+    icon: 'restaurant-outline',
+  },
+  LLEVAR: {
+    accent: COLORS.primary,
+    softBg: COLORS.primarySoft,
+    badgeText: COLORS.primaryDark,
+    label: 'PARA LLEVAR • Envase',
+    icon: 'bag-handle-outline',
+  },
+  FERIA: {
+    accent: COLORS.success,
+    softBg: COLORS.successSoft,
+    badgeText: '#166534',
+    label: 'FERIA • Envase',
+    icon: 'storefront-outline',
+  },
+};
+
+function getResumenPedido(pedido: Pedido): string {
+  let sopas = 0;
+  let segundos = 0;
+  for (const it of pedido.items) {
+    if (it.sopaNombre) sopas += it.cantidad;
+    if (it.segundoNombre) segundos += it.cantidad;
+  }
+  const almuerzos = Math.min(sopas, segundos);
+  const sopasSueltas = Math.max(0, sopas - segundos);
+  const segundosSueltos = Math.max(0, segundos - sopas);
+  const parts: string[] = [];
+  if (almuerzos > 0) parts.push(`${almuerzos} ${almuerzos === 1 ? 'Almuerzo' : 'Almuerzos'}`);
+  if (sopasSueltas > 0) parts.push(`${sopasSueltas} ${sopasSueltas === 1 ? 'Sopa suelta' : 'Sopas sueltas'}`);
+  if (segundosSueltos > 0) parts.push(`${segundosSueltos} ${segundosSueltos === 1 ? 'Segundo suelto' : 'Segundos sueltos'}`);
+  return parts.join(' • ');
+}
+
+export const PedidoCard: React.FC<PedidoCardProps> = ({
+  pedido,
+  onDespachar,
+  dispatching = false,
+  dishFilter = 'TODOS',
+}) => {
+  const theme = MODALIDAD_STYLES[pedido.modalidad];
+  const hora = new Date(pedido.creadoEn).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const resumen = getResumenPedido(pedido);
+
+  const visibleItems = pedido.items.filter((item) => {
+    if (dishFilter === 'SOPAS') return Boolean(item.sopaNombre);
+    if (dishFilter === 'SEGUNDOS') return Boolean(item.segundoNombre);
+    return true;
+  });
+
+  if (visibleItems.length === 0) return null;
+
+  return (
+    <View style={styles.card}>
+      <View style={[styles.accentStrip, { backgroundColor: theme.accent }]} />
+
+      <View style={styles.content}>
+        <View style={styles.header}>
+          <View style={[styles.badgePill, { backgroundColor: theme.softBg }]}>
+            <Ionicons name={theme.icon} size={14} color={theme.accent} />
+            <Text style={[styles.modalidadLabel, { color: theme.badgeText }]}>
+              {theme.label}
+            </Text>
+          </View>
+
+          <View style={styles.timePill}>
+            <Ionicons name="time-outline" size={13} color={COLORS.textSecondary} />
+            <Text style={styles.hora}>{hora}</Text>
+          </View>
+        </View>
+
+        {pedido.referencia || pedido.vendedorNombre ? (
+          <View style={styles.refRow}>
+            {pedido.referencia ? (
+              <Text style={styles.referencia}>{pedido.referencia}</Text>
+            ) : null}
+            {pedido.vendedorNombre ? (
+              <View style={styles.vendedorPill}>
+                <Ionicons name="person" size={12} color={COLORS.primaryDark} />
+                <Text style={styles.vendedorText}>{pedido.vendedorNombre}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        {resumen ? (
+          <View style={styles.resumenPill}>
+            <Text style={styles.resumenText}>{resumen}</Text>
+          </View>
+        ) : null}
+
+        <View style={styles.body}>
+          {visibleItems.map((item, idx) => (
+            <View
+              key={item.id ?? idx}
+              style={[styles.itemBlock, idx > 0 && styles.itemBlockBorder]}
+            >
+              <View style={[styles.qtyBadge, { backgroundColor: theme.softBg }]}>
+                <Text style={[styles.qtyText, { color: theme.accent }]}>
+                  x{item.cantidad}
+                </Text>
+              </View>
+
+              <View style={styles.itemDetails}>
+                {dishFilter !== 'SEGUNDOS' && item.sopaNombre ? (
+                  <Text style={styles.dishLine}>Sopa: {item.sopaNombre}</Text>
+                ) : null}
+
+                {dishFilter !== 'SOPAS' && item.segundoNombre ? (
+                  <Text style={styles.dishLine}>
+                    Segundo: {item.segundoNombre}
+                    {item.guarnicion ? ` (${item.guarnicion.toLowerCase()})` : ' (normal)'}
+                  </Text>
+                ) : null}
+
+                {item.notas && item.notas.length > 0 ? (
+                  <View style={styles.notasRow}>
+                    {item.notas.map((n) => (
+                      <View key={n} style={styles.notaTag}>
+                        <Text style={styles.notaTagText}>{n}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          ))}
+        </View>
+
+        <TouchableOpacity
+          style={[styles.despacharBtn, { backgroundColor: theme.accent }]}
+          onPress={() => onDespachar(pedido.id)}
+          disabled={dispatching}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
+          <Text style={styles.despacharText}>
+            {dispatching ? 'Despachando...' : 'Despachado'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  card: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    overflow: 'hidden',
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+    ...CARD_SHADOW,
+  },
+  accentStrip: {
+    width: 6,
+  },
+  content: {
+    flex: 1,
+    padding: 14,
+    gap: 8,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  badgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  modalidadLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  timePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.surfaceMuted,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  refRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  referencia: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: COLORS.text,
+  },
+  vendedorPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  vendedorText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.primaryDark,
+  },
+  resumenPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.surfaceMuted,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  resumenText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+  },
+  hora: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  body: {
+    gap: 10,
+    paddingVertical: 2,
+  },
+  itemBlock: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  itemBlockBorder: {
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderLight,
+  },
+  qtyBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  qtyText: {
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  itemDetails: {
+    flex: 1,
+    gap: 3,
+  },
+  dishLine: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  notasRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4,
+  },
+  notaTag: {
+    backgroundColor: COLORS.warningSoft,
+    borderWidth: 1,
+    borderColor: COLORS.warningBorder,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  notaTagText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  despacharBtn: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  despacharText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+});

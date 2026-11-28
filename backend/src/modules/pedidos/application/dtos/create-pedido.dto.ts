@@ -1,0 +1,99 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { Guarnicion, ModalidadPedido } from '../../domain/entities/pedido.entity';
+
+export class CreatePedidoItemDto {
+  @IsOptional()
+  @IsUUID()
+  sopaId?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  segundoId?: string | null;
+
+  @IsOptional()
+  @IsIn(['ARROZ', 'FIDEO', 'MIXTO'])
+  guarnicion?: Guarnicion | null;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  notas?: string[];
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  cantidad?: number;
+}
+
+export class CreatePedidoDto {
+  @IsIn(['MESA', 'LLEVAR', 'FERIA'])
+  modalidad: ModalidadPedido;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  referencia?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  vendedorNombre?: string | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  totalCalculado?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  totalFinal?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  montoPagado?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  cambio?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  pagado?: boolean;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CreatePedidoItemDto)
+  items: CreatePedidoItemDto[];
+}
+
+export class CobrarPedidoDto {
+  @IsNumber()
+  @Min(0)
+  totalFinal: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  montoPagado?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  cambio?: number | null;
+}

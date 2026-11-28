@@ -1,0 +1,53 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  OneToMany,
+} from 'typeorm';
+import { PedidoItemOrmEntity } from './pedido-item.orm-entity';
+
+export type ModalidadPedido = 'MESA' | 'LLEVAR' | 'FERIA';
+export type EstadoPedido = 'PENDIENTE' | 'DESPACHADO';
+
+@Entity('pedidos')
+export class PedidoOrmEntity {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ type: 'varchar', length: 20 })
+  modalidad: ModalidadPedido;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  referencia: string | null;
+
+  @Column({ name: 'vendedor_nombre', type: 'varchar', length: 60, nullable: true })
+  vendedorNombre: string | null;
+
+  @Column({ name: 'total_calculado', type: 'double precision', default: 0 })
+  totalCalculado: number;
+
+  @Column({ name: 'total_final', type: 'double precision', default: 0 })
+  totalFinal: number;
+
+  @Column({ name: 'monto_pagado', type: 'double precision', nullable: true })
+  montoPagado: number | null;
+
+  @Column({ type: 'double precision', nullable: true })
+  cambio: number | null;
+
+  @Column({ type: 'boolean', default: false })
+  pagado: boolean;
+
+  @Column({ type: 'varchar', length: 20, default: 'PENDIENTE' })
+  estado: EstadoPedido;
+
+  @CreateDateColumn({ name: 'creado_en', type: 'timestamptz' })
+  creadoEn: Date;
+
+  @OneToMany(() => PedidoItemOrmEntity, (item) => item.pedido, {
+    cascade: true,
+    eager: true,
+  })
+  items: PedidoItemOrmEntity[];
+}

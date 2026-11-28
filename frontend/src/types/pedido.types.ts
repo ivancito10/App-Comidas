@@ -1,0 +1,76 @@
+export type TipoPlato = 'SOPA' | 'SEGUNDO';
+export type ModalidadPedido = 'MESA' | 'LLEVAR' | 'FERIA';
+export type EstadoPedido = 'PENDIENTE' | 'DESPACHADO';
+export type Guarnicion = 'ARROZ' | 'FIDEO' | 'MIXTO';
+export type TipoReferencia = 'MESA' | 'CASERA';
+
+export interface Referencia {
+  id: string;
+  nombre: string;
+  tipo: TipoReferencia;
+}
+
+export interface Usuario {
+  id: string;
+  nombre: string;
+}
+
+export interface Plato {
+  id: string;
+  nombre: string;
+  tipo: TipoPlato;
+  activoHoy: boolean;
+  agotado: boolean;
+  precioAlmuerzo: number;
+  precioSuelto: number;
+}
+
+export interface PedidoItem {
+  id?: string;
+  sopaId: string | null;
+  sopaNombre?: string | null;
+  segundoId: string | null;
+  segundoNombre?: string | null;
+  guarnicion: Guarnicion | null;
+  notas: string[];
+  cantidad: number;
+}
+
+export interface Pedido {
+  id: string;
+  modalidad: ModalidadPedido;
+  referencia: string | null;
+  vendedorNombre?: string | null;
+  totalCalculado?: number;
+  totalFinal?: number;
+  montoPagado?: number | null;
+  cambio?: number | null;
+  pagado?: boolean;
+  estado: EstadoPedido;
+  creadoEn: string;
+  items: PedidoItem[];
+}
+
+export interface CreatePedidoPayload {
+  modalidad: ModalidadPedido;
+  referencia: string | null;
+  vendedorNombre?: string | null;
+  totalCalculado?: number;
+  totalFinal?: number;
+  montoPagado?: number | null;
+  cambio?: number | null;
+  pagado?: boolean;
+  items: Array<{
+    sopaId: string | null;
+    segundoId: string | null;
+    guarnicion: Guarnicion | null;
+    notas: string[];
+    cantidad: number;
+  }>;
+}
+
+export interface QueuedPedido {
+  localId: string;
+  payload: CreatePedidoPayload;
+  createdAt: string;
+}

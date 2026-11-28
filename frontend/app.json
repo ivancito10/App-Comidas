@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "App Comida",
+    "slug": "app-comida",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.appcomida.feria",
+      "adaptiveIcon": {
+        "backgroundColor": "#D97706"
+      }
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.appcomida.feria"
+    },
+    "web": {
+      "bundler": "metro",
+      "name": "App Comida",
+      "themeColor": "#F9531E",
+      "backgroundColor": "#FAF8F5"
+    },
+    "plugins": [
+      "expo-asset"
+    ]
+  }
+}

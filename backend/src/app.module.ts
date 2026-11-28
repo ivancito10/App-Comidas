@@ -5,6 +5,7 @@ import { PedidosModule } from './modules/pedidos/pedidos.module';
 import { MenuModule } from './modules/menu/menu.module';
 import { ReferenciasModule } from './modules/referencias/referencias.module';
 import { UsuariosModule } from './modules/usuarios/usuarios.module';
+import { HealthController } from './health.controller';
 
 @Module({
   imports: [
@@ -17,5 +18,6 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module';
     ReferenciasModule,
     UsuariosModule,
   ],
+  controllers: [HealthController],
 })
 export class AppModule {}

@@ -6,7 +6,8 @@ class SocketService {
   private socket: Socket | null = null;
 
   connect(url?: string): Socket {
-    const targetUrl = url ?? getServerUrl();
+    const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+    const targetUrl = url ?? envUrl ?? getServerUrl();
 
     if (this.socket) {
       if (this.socket.connected) {

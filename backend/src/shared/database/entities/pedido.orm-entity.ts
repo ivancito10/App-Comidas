@@ -45,6 +45,12 @@ export class PedidoOrmEntity {
   @Column({ type: 'varchar', length: 20, default: 'PENDIENTE' })
   estado: EstadoPedido;
 
+  @Column({ name: 'sopas_servidas', type: 'boolean', default: false })
+  sopasServidas: boolean;
+
+  @Column({ name: 'segundos_servidos', type: 'boolean', default: false })
+  segundosServidos: boolean;
+
   @CreateDateColumn({ name: 'creado_en', type: 'timestamptz' })
   creadoEn: Date;
 

@@ -39,6 +39,7 @@ export const DespachoScreen: React.FC = () => {
     setVoiceEnabled,
     dispatchingId,
     despacharPedido,
+    despacharParcial,
     refreshCola,
   } = useColaCocina();
 
@@ -67,10 +68,12 @@ export const DespachoScreen: React.FC = () => {
       }
 
       if (dishFilter === 'SOPAS') {
-        return p.items.some((it) => Boolean(it.sopaNombre));
+        return !p.sopasServidas && p.items.some((it) => Boolean(it.sopaNombre));
       }
       if (dishFilter === 'SEGUNDOS') {
-        return p.items.some((it) => Boolean(it.segundoNombre));
+        return (
+          !p.segundosServidos && p.items.some((it) => Boolean(it.segundoNombre))
+        );
       }
       return true;
     });
@@ -252,6 +255,7 @@ export const DespachoScreen: React.FC = () => {
             <PedidoCard
               pedido={item}
               onDespachar={despacharPedido}
+              onDespacharParcial={despacharParcial}
               dispatching={dispatchingId === item.id}
               dishFilter={dishFilter}
             />

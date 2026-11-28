@@ -75,6 +75,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
   const [referencia, setReferencia] = useState(initialReferencia);
   const [lines, setLines] = useState<OrderLine[]>([]);
   const [activeLineKey, setActiveLineKey] = useState<string | null>(null);
+  const [customNote, setCustomNote] = useState('');
   const [cobrarOpen, setCobrarOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -197,6 +198,19 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
     );
   };
 
+  const addCustomNotaToLine = (lineKey: string) => {
+    const clean = customNote.trim();
+    if (!clean) return;
+    setLines((prev) =>
+      prev.map((l) => {
+        if (l.lineKey !== lineKey) return l;
+        if (l.notas.includes(clean)) return l;
+        return { ...l, notas: [...l.notas, clean] };
+      }),
+    );
+    setCustomNote('');
+  };
+
   const activeLine = useMemo(
     () => lines.find((l) => l.lineKey === activeLineKey) ?? lines[lines.length - 1] ?? null,
     [lines, activeLineKey],
@@ -254,6 +268,22 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
       return;
     }
 
+    const pendingCustom = customNote.trim();
+    const finalItems = lines.map((l) => {
+      const mergedNotas =
+        pendingCustom && activeLine?.lineKey === l.lineKey && !l.notas.includes(pendingCustom)
+          ? [...l.notas, pendingCustom]
+          : l.notas;
+      return {
+        sopaId: l.tipo === 'SOPA' ? l.platoId : null,
+        segundoId: l.tipo === 'SEGUNDO' ? l.platoId : null,
+        guarnicion: l.tipo === 'SEGUNDO' ? l.guarnicion : null,
+        presa: l.tipo === 'SEGUNDO' ? l.presa : null,
+        notas: mergedNotas,
+        cantidad: l.cantidad,
+      };
+    });
+
     const result = await enviarPedido({
       modalidad,
       ticketNumero: ticketNumero.trim() || null,
@@ -264,18 +294,12 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
       montoPagado: payment ? payment.montoPagado : null,
       cambio: payment ? payment.cambio : null,
       pagado: Boolean(payment),
-      items: lines.map((l) => ({
-        sopaId: l.tipo === 'SOPA' ? l.platoId : null,
-        segundoId: l.tipo === 'SEGUNDO' ? l.platoId : null,
-        guarnicion: l.tipo === 'SEGUNDO' ? l.guarnicion : null,
-        presa: l.tipo === 'SEGUNDO' ? l.presa : null,
-        notas: l.notas,
-        cantidad: l.cantidad,
-      })),
+      items: finalItems,
     });
 
     setLines([]);
     setActiveLineKey(null);
+    setCustomNote('');
     setTicketNumero('');
     setReferencia('');
     setCobrarOpen(false);
@@ -488,6 +512,9 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
               <NotasChips
                 selectedNotas={activeLine.notas}
                 onToggleNota={(nota) => toggleLineNota(activeLine.lineKey, nota)}
+                customNote={customNote}
+                onChangeCustomNote={setCustomNote}
+                onAddCustomNote={() => addCustomNotaToLine(activeLine.lineKey)}
               />
             )}
           </View>

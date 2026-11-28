@@ -22,11 +22,17 @@ const DEFAULT_NOTAS = [
 interface NotasChipsProps {
   selectedNotas: string[];
   onToggleNota: (nota: string) => void;
+  customNote?: string;
+  onChangeCustomNote?: (text: string) => void;
+  onAddCustomNote?: () => void;
 }
 
 export const NotasChips: React.FC<NotasChipsProps> = ({
   selectedNotas,
   onToggleNota,
+  customNote = '',
+  onChangeCustomNote,
+  onAddCustomNote,
 }) => {
   const [presetNotas, setPresetNotas] = useState<string[]>(DEFAULT_NOTAS);
   const [editing, setEditing] = useState(false);
@@ -148,6 +154,25 @@ export const NotasChips: React.FC<NotasChipsProps> = ({
           );
         })}
       </View>
+
+      {onChangeCustomNote && (
+        <View style={styles.customRow}>
+          <TextInput
+            style={styles.customInput}
+            value={customNote}
+            onChangeText={onChangeCustomNote}
+            onSubmitEditing={onAddCustomNote}
+            returnKeyType="done"
+            placeholder="Detalle libre (ej. Poco fideo, Sopa tibia, Sin cebolla)..."
+            placeholderTextColor={COLORS.textMuted}
+          />
+          {customNote.trim().length > 0 && onAddCustomNote && (
+            <TouchableOpacity style={styles.customAddBtn} onPress={onAddCustomNote}>
+              <Ionicons name="add" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
     </View>
   );
 };
@@ -252,6 +277,31 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     backgroundColor: COLORS.dangerSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  customRow: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  customInput: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 13,
+    color: COLORS.text,
+  },
+  customAddBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },

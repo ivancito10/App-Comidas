@@ -49,6 +49,8 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
       row.cambio !== null && row.cambio !== undefined ? Number(row.cambio) : null,
       Boolean(row.pagado),
       row.ticketNumero ?? null,
+      Boolean(row.sopasServidas),
+      Boolean(row.segundosServidos),
     );
   }
 
@@ -177,7 +179,45 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
   }
 
   async markDespachado(id: string): Promise<Pedido> {
-    await this.repo.update({ id }, { estado: 'DESPACHADO' });
+    await this.repo.update(
+      { id },
+      { estado: 'DESPACHADO', sopasServidas: true, segundosServidos: true },
+    );
+    const updated = await this.repo.findOneOrFail({
+      where: { id },
+      relations: ['items', 'items.sopa', 'items.segundo'],
+    });
+    return this.toDomain(updated);
+  }
+
+  async despacharParcial(
+    id: string,
+    tipo: 'SOPA' | 'SEGUNDO',
+  ): Promise<Pedido> {
+    const current = await this.repo.findOneOrFail({
+      where: { id },
+      relations: ['items', 'items.sopa', 'items.segundo'],
+    });
+
+    const nextSopas = tipo === 'SOPA' ? true : Boolean(current.sopasServidas);
+    const nextSegundos =
+      tipo === 'SEGUNDO' ? true : Boolean(current.segundosServidos);
+
+    const hasSopas = (current.items ?? []).some((i) => Boolean(i.sopaId));
+    const hasSegundos = (current.items ?? []).some((i) => Boolean(i.segundoId));
+
+    const allServed =
+      (!hasSopas || nextSopas) && (!hasSegundos || nextSegundos);
+
+    await this.repo.update(
+      { id },
+      {
+        sopasServidas: nextSopas,
+        segundosServidos: nextSegundos,
+        ...(allServed ? { estado: 'DESPACHADO' } : {}),
+      },
+    );
+
     const updated = await this.repo.findOneOrFail({
       where: { id },
       relations: ['items', 'items.sopa', 'items.segundo'],

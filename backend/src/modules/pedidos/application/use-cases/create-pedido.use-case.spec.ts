@@ -16,12 +16,14 @@ describe('CreatePedidoUseCase', () => {
       findToday: jest.fn(),
       findById: jest.fn(),
       markDespachado: jest.fn(),
+      despacharParcial: jest.fn(),
       cobrar: jest.fn(),
       countToday: jest.fn().mockResolvedValue(4),
     };
     notifier = {
       notifyNuevoPedido: jest.fn(),
       notifyPedidoDespachado: jest.fn(),
+      notifyPedidoActualizado: jest.fn(),
     };
     useCase = new CreatePedidoUseCase(repo, notifier);
   });

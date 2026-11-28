@@ -55,6 +55,8 @@ export interface Pedido {
   cambio?: number | null;
   pagado?: boolean;
   estado: EstadoPedido;
+  sopasServidas?: boolean;
+  segundosServidos?: boolean;
   creadoEn: string;
   items: PedidoItem[];
 }

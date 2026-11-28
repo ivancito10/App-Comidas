@@ -70,6 +70,15 @@ export function useColaCocina() {
       setPedidos((prev) => prev.filter((p) => p.id !== pedido.id));
     });
 
+    const unsubActualizado = socketService.onPedidoActualizado((pedido) => {
+      setPedidos((prev) => {
+        if (pedido.estado === 'DESPACHADO') {
+          return prev.filter((p) => p.id !== pedido.id);
+        }
+        return prev.map((p) => (p.id === pedido.id ? pedido : p));
+      });
+    });
+
     const unsubConn = socketService.onConnectionChange((connected) => {
       if (connected) {
         fetchCola();
@@ -79,6 +88,7 @@ export function useColaCocina() {
     return () => {
       unsubNuevo();
       unsubDespachado();
+      unsubActualizado();
       unsubConn();
     };
   }, [fetchCola, voiceEnabled]);
@@ -94,6 +104,25 @@ export function useColaCocina() {
     }
   };
 
+  const despacharParcial = async (id: string, tipo: 'SOPA' | 'SEGUNDO') => {
+    setDispatchingId(id);
+    try {
+      const { data } = await apiClient.patch<Pedido>(
+        `/pedidos/${id}/despachar-parcial`,
+        { tipo },
+      );
+      setPedidos((prev) => {
+        if (data.estado === 'DESPACHADO') {
+          return prev.filter((p) => p.id !== data.id);
+        }
+        return prev.map((p) => (p.id === data.id ? data : p));
+      });
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    } finally {
+      setDispatchingId(null);
+    }
+  };
+
   return {
     pedidos,
     loading,
@@ -101,6 +130,7 @@ export function useColaCocina() {
     setVoiceEnabled,
     dispatchingId,
     despacharPedido,
+    despacharParcial,
     refreshCola: fetchCola,
   };
 }

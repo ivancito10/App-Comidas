@@ -29,6 +29,8 @@ export class Pedido {
     public readonly cambio: number | null = null,
     public readonly pagado: boolean = false,
     public readonly ticketNumero: string | null = null,
+    public readonly sopasServidas: boolean = false,
+    public readonly segundosServidos: boolean = false,
   ) {
     if (!items || items.length === 0) {
       throw new Error('Un pedido debe tener al menos un plato');

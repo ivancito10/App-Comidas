@@ -9,6 +9,7 @@ export type DishFilter = 'TODOS' | 'SOPAS' | 'SEGUNDOS';
 interface PedidoCardProps {
   pedido: Pedido;
   onDespachar: (id: string) => void;
+  onDespacharParcial?: (id: string, tipo: 'SOPA' | 'SEGUNDO') => void;
   dispatching?: boolean;
   dishFilter?: DishFilter;
 }
@@ -66,6 +67,7 @@ function getResumenPedido(pedido: Pedido): string {
 export const PedidoCard: React.FC<PedidoCardProps> = ({
   pedido,
   onDespachar,
+  onDespacharParcial,
   dispatching = false,
   dishFilter = 'TODOS',
 }) => {
@@ -83,6 +85,11 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
   });
 
   if (visibleItems.length === 0) return null;
+
+  const hasSopas = pedido.items.some((i) => Boolean(i.sopaNombre));
+  const hasSegundos = pedido.items.some((i) => Boolean(i.segundoNombre));
+  const sopasListas = Boolean(pedido.sopasServidas);
+  const segundosListos = Boolean(pedido.segundosServidos);
 
   return (
     <View style={styles.card}>
@@ -147,15 +154,41 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
 
               <View style={styles.itemDetails}>
                 {dishFilter !== 'SEGUNDOS' && item.sopaNombre ? (
-                  <Text style={styles.dishLine}>Sopa: {item.sopaNombre}</Text>
+                  <View style={styles.dishStatusRow}>
+                    <Text
+                      style={[
+                        styles.dishLine,
+                        sopasListas && styles.dishLineServed,
+                      ]}
+                    >
+                      Sopa: {item.sopaNombre}
+                    </Text>
+                    {sopasListas && (
+                      <View style={styles.servedBadge}>
+                        <Text style={styles.servedBadgeText}>✓ Servida</Text>
+                      </View>
+                    )}
+                  </View>
                 ) : null}
 
                 {dishFilter !== 'SOPAS' && item.segundoNombre ? (
-                  <Text style={styles.dishLine}>
-                    Segundo: {item.segundoNombre}
-                    {item.presa ? ` • ${item.presa}` : ''}
-                    {item.guarnicion ? ` (${item.guarnicion.toLowerCase()})` : ' (normal)'}
-                  </Text>
+                  <View style={styles.dishStatusRow}>
+                    <Text
+                      style={[
+                        styles.dishLine,
+                        segundosListos && styles.dishLineServed,
+                      ]}
+                    >
+                      Segundo: {item.segundoNombre}
+                      {item.presa ? ` • ${item.presa}` : ''}
+                      {item.guarnicion ? ` (${item.guarnicion.toLowerCase()})` : ' (normal)'}
+                    </Text>
+                    {segundosListos && (
+                      <View style={styles.servedBadge}>
+                        <Text style={styles.servedBadgeText}>✓ Servido</Text>
+                      </View>
+                    )}
+                  </View>
                 ) : null}
 
                 {item.notas && item.notas.length > 0 ? (
@@ -172,17 +205,72 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
           ))}
         </View>
 
-        <TouchableOpacity
-          style={[styles.despacharBtn, { backgroundColor: theme.accent }]}
-          onPress={() => onDespachar(pedido.id)}
-          disabled={dispatching}
-          activeOpacity={0.85}
-        >
-          <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
-          <Text style={styles.despacharText}>
-            {dispatching ? 'Despachando...' : 'Despachado'}
-          </Text>
-        </TouchableOpacity>
+        {dishFilter === 'SOPAS' && onDespacharParcial ? (
+          <TouchableOpacity
+            style={[styles.despacharBtn, { backgroundColor: COLORS.warning }]}
+            onPress={() => onDespacharParcial(pedido.id, 'SOPA')}
+            disabled={dispatching}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
+            <Text style={styles.despacharText}>
+              {dispatching ? 'Marcando...' : 'Sopa servida'}
+            </Text>
+          </TouchableOpacity>
+        ) : dishFilter === 'SEGUNDOS' && onDespacharParcial ? (
+          <TouchableOpacity
+            style={[styles.despacharBtn, { backgroundColor: COLORS.primary }]}
+            onPress={() => onDespacharParcial(pedido.id, 'SEGUNDO')}
+            disabled={dispatching}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
+            <Text style={styles.despacharText}>
+              {dispatching ? 'Marcando...' : 'Segundo servido'}
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.actionsCol}>
+            {onDespacharParcial && hasSopas && hasSegundos && (!sopasListas || !segundosListos) && (
+              <View style={styles.partialRow}>
+                {!sopasListas && (
+                  <TouchableOpacity
+                    style={[styles.partialBtn, { backgroundColor: COLORS.warningSoft }]}
+                    onPress={() => onDespacharParcial(pedido.id, 'SOPA')}
+                    disabled={dispatching}
+                  >
+                    <Text style={[styles.partialBtnText, { color: COLORS.warning }]}>
+                      ✓ Sopa servida
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                {!segundosListos && (
+                  <TouchableOpacity
+                    style={[styles.partialBtn, { backgroundColor: COLORS.primarySoft }]}
+                    onPress={() => onDespacharParcial(pedido.id, 'SEGUNDO')}
+                    disabled={dispatching}
+                  >
+                    <Text style={[styles.partialBtnText, { color: COLORS.primaryDark }]}>
+                      ✓ Segundo servido
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+
+            <TouchableOpacity
+              style={[styles.despacharBtn, { backgroundColor: theme.accent }]}
+              onPress={() => onDespachar(pedido.id)}
+              disabled={dispatching}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
+              <Text style={styles.despacharText}>
+                {dispatching ? 'Despachando...' : 'Despachado'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -324,10 +412,50 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 3,
   },
+  dishStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
   dishLine: {
     fontSize: 16,
     fontWeight: '700',
     color: COLORS.text,
+  },
+  dishLineServed: {
+    textDecorationLine: 'line-through',
+    color: COLORS.textMuted,
+  },
+  servedBadge: {
+    backgroundColor: COLORS.successSoft,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  servedBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.success,
+  },
+  actionsCol: {
+    gap: 8,
+    marginTop: 2,
+  },
+  partialRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  partialBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  partialBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
   },
   notasRow: {
     flexDirection: 'row',

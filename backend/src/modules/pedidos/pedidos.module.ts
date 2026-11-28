@@ -8,6 +8,7 @@ import { PostgresPedidoRepository } from './infrastructure/persistence/postgres-
 import { PedidosGateway } from './infrastructure/gateways/pedidos.gateway';
 import { CreatePedidoUseCase } from './application/use-cases/create-pedido.use-case';
 import { DespacharPedidoUseCase } from './application/use-cases/despachar-pedido.use-case';
+import { DespacharParcialUseCase } from './application/use-cases/despachar-parcial.use-case';
 import { GetColaCocinaUseCase } from './application/use-cases/get-cola-cocina.use-case';
 import { PedidosController } from './infrastructure/controllers/pedidos.controller';
 import { MenuNotifierPort } from '../menu/domain/ports/menu-notifier.port';
@@ -35,6 +36,7 @@ import { MenuModule } from '../menu/menu.module';
     },
     CreatePedidoUseCase,
     DespacharPedidoUseCase,
+    DespacharParcialUseCase,
     GetColaCocinaUseCase,
   ],
   exports: [MenuNotifierPort, NotifierPort],

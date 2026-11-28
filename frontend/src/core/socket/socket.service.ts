@@ -55,6 +55,12 @@ class SocketService {
     return () => sock.off('pedido_despachado', cb);
   }
 
+  onPedidoActualizado(cb: (pedido: Pedido) => void): () => void {
+    const sock = this.getSocket();
+    sock.on('pedido_actualizado', cb);
+    return () => sock.off('pedido_actualizado', cb);
+  }
+
   onMenuActualizado(cb: (menu: Plato[]) => void): () => void {
     const sock = this.getSocket();
     sock.on('menu_actualizado', cb);

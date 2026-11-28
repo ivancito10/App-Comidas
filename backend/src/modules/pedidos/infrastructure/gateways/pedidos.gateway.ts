@@ -22,6 +22,10 @@ export class PedidosGateway implements NotifierPort, MenuNotifierPort {
     this.server?.emit('pedido_despachado', pedido);
   }
 
+  notifyPedidoActualizado(pedido: Pedido): void {
+    this.server?.emit('pedido_actualizado', pedido);
+  }
+
   notifyMenuActualizado(menuHoy: Plato[]): void {
     this.server?.emit('menu_actualizado', menuHoy);
   }

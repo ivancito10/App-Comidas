@@ -32,6 +32,7 @@ export abstract class PedidoRepositoryPort {
   abstract findToday(): Promise<Pedido[]>;
   abstract findById(id: string): Promise<Pedido | null>;
   abstract markDespachado(id: string): Promise<Pedido>;
+  abstract despacharParcial(id: string, tipo: 'SOPA' | 'SEGUNDO'): Promise<Pedido>;
   abstract cobrar(id: string, input: CobrarPedidoInput): Promise<Pedido>;
   abstract countToday(): Promise<number>;
 }

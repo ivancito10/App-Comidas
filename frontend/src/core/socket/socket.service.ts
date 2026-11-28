@@ -6,8 +6,12 @@ class SocketService {
   private socket: Socket | null = null;
 
   connect(url?: string): Socket {
-    const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
-    const targetUrl = url ?? envUrl ?? getServerUrl();
+    const rawTarget =
+      url ??
+      getServerUrl() ??
+      process.env.EXPO_PUBLIC_API_URL ??
+      'https://app-comidas-api.onrender.com';
+    const targetUrl = rawTarget.trim().replace(/\/+$/, '');
 
     if (this.socket) {
       if (this.socket.connected) {

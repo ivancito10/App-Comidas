@@ -14,13 +14,13 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://tu-backend.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://app-comidas-api.onrender.com"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://tu-backend.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://app-comidas-api.onrender.com"
       }
     }
   },

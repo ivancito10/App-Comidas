@@ -44,13 +44,51 @@ export class CreatePedidoUseCase {
       : `#${todayCount + 1}`;
     const referencia = dto.referencia?.trim() || null;
 
+    let totalCalculado = dto.totalCalculado;
+    if (totalCalculado === undefined && this.menuRepo) {
+      const sopasPrices: number[] = [];
+      const segundosPrices: Array<{ almuerzo: number; suelto: number }> = [];
+      for (const item of normalizedItems) {
+        if (item.sopaId) {
+          const sopa = await this.menuRepo.findById(item.sopaId);
+          const p = Number(sopa?.precioSuelto ?? 6);
+          for (let i = 0; i < item.cantidad; i++) sopasPrices.push(p);
+        }
+        if (item.segundoId) {
+          const seg = await this.menuRepo.findById(item.segundoId);
+          const almuerzo = Number(seg?.precioAlmuerzo ?? 15);
+          const suelto = Number(seg?.precioSuelto ?? 12);
+          for (let i = 0; i < item.cantidad; i++) {
+            segundosPrices.push({ almuerzo, suelto });
+          }
+        }
+      }
+      segundosPrices.sort((a, b) => {
+        const diffA = a.almuerzo - a.suelto;
+        const diffB = b.almuerzo - b.suelto;
+        if (diffA !== diffB) return diffA - diffB;
+        if (b.suelto !== a.suelto) return b.suelto - a.suelto;
+        return b.almuerzo - a.almuerzo;
+      });
+      const almuerzos = Math.min(sopasPrices.length, segundosPrices.length);
+      let computed = 0;
+      for (let i = 0; i < segundosPrices.length; i++) {
+        computed +=
+          i < almuerzos ? segundosPrices[i].almuerzo : segundosPrices[i].suelto;
+      }
+      for (let i = almuerzos; i < sopasPrices.length; i++) {
+        computed += sopasPrices[i];
+      }
+      totalCalculado = computed;
+    }
+
     const pedido = await this.pedidoRepo.create({
       modalidad: dto.modalidad,
       ticketNumero,
       referencia,
       vendedorNombre: dto.vendedorNombre?.trim() || null,
-      totalCalculado: dto.totalCalculado ?? 0,
-      totalFinal: dto.totalFinal ?? dto.totalCalculado ?? 0,
+      totalCalculado: totalCalculado ?? 0,
+      totalFinal: dto.totalFinal ?? totalCalculado ?? 0,
       montoPagado: dto.montoPagado ?? null,
       cambio: dto.cambio ?? null,
       pagado: dto.pagado ?? false,

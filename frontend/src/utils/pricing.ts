@@ -43,8 +43,17 @@ export function calculateOrderBreakdown(lines: PricedLineInput[]): OrderBreakdow
     }
   }
 
-  // Emparejar segundos con sopas priorizando los de mayor ahorro en almuerzo
-  segundos.sort((a, b) => (b.almuerzo - b.suelto) - (a.almuerzo - a.suelto));
+  // Ordenar segundos:
+  // 1. Menor diferencia (precioConSopa - precioSuelto) ascendente
+  // 2. Mayor precioSuelto descendente
+  // 3. Mayor precioConSopa descendente
+  segundos.sort((a, b) => {
+    const diffA = a.almuerzo - a.suelto;
+    const diffB = b.almuerzo - b.suelto;
+    if (diffA !== diffB) return diffA - diffB;
+    if (b.suelto !== a.suelto) return b.suelto - a.suelto;
+    return b.almuerzo - a.almuerzo;
+  });
 
   const almuerzos = Math.min(sopas.length, segundos.length);
   const sopasSueltas = Math.max(0, sopas.length - segundos.length);

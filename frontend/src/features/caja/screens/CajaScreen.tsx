@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,6 +26,8 @@ export const CajaScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedPedido, setSelectedPedido] = useState<Pedido | null>(null);
   const [filter, setFilter] = useState<CajaFilter>({ kind: 'TODOS' });
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
 
   const fetchHoy = useCallback(async () => {
     setLoading(true);
@@ -288,10 +291,14 @@ export const CajaScreen: React.FC = () => {
         Pedidos ({filteredPedidos.length})
       </Text>
 
-      {filteredPedidos.map((p) => {
-        const monto = Number(p.totalFinal ?? p.totalCalculado ?? 0);
-        return (
-          <View key={p.id} style={styles.orderCard}>
+      <View style={isTablet ? styles.ordersGrid : styles.ordersList}>
+        {filteredPedidos.map((p) => {
+          const monto = Number(p.totalFinal ?? p.totalCalculado ?? 0);
+          return (
+            <View
+              key={p.id}
+              style={[styles.orderCard, isTablet && styles.orderCardTablet]}
+            >
             <View style={styles.orderTop}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.orderRef}>
@@ -349,6 +356,7 @@ export const CajaScreen: React.FC = () => {
           </View>
         );
       })}
+      </View>
 
       <CobrarModal
         visible={Boolean(selectedPedido)}
@@ -500,6 +508,14 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     marginTop: 4,
   },
+  ordersList: {
+    gap: 12,
+  },
+  ordersGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
   orderCard: {
     backgroundColor: COLORS.surface,
     borderRadius: 16,
@@ -508,6 +524,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.borderLight,
     ...CARD_SHADOW,
+  },
+  orderCardTablet: {
+    width: '49%',
   },
   orderTop: {
     flexDirection: 'row',

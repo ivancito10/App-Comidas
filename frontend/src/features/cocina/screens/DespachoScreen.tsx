@@ -7,6 +7,7 @@ import {
   Switch,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -43,6 +44,8 @@ export const DespachoScreen: React.FC = () => {
 
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>({ kind: 'TODOS' });
   const [dishFilter, setDishFilter] = useState<DishFilter>('TODOS');
+  const { width } = useWindowDimensions();
+  const numColumns = width >= 768 ? 2 : 1;
 
   const vendedoresFeria = useMemo(() => {
     const names = new Set<string>();
@@ -230,6 +233,9 @@ export const DespachoScreen: React.FC = () => {
       </View>
 
       <FlatList
+        key={`cols-${numColumns}`}
+        numColumns={numColumns}
+        columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
         data={filteredPedidos}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
@@ -242,12 +248,14 @@ export const DespachoScreen: React.FC = () => {
           />
         }
         renderItem={({ item }) => (
-          <PedidoCard
-            pedido={item}
-            onDespachar={despacharPedido}
-            dispatching={dispatchingId === item.id}
-            dishFilter={dishFilter}
-          />
+          <View style={numColumns > 1 ? styles.gridItem : undefined}>
+            <PedidoCard
+              pedido={item}
+              onDespachar={despacharPedido}
+              dispatching={dispatchingId === item.id}
+              dishFilter={dishFilter}
+            />
+          </View>
         )}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
@@ -385,6 +393,13 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 14,
     paddingBottom: 28,
+  },
+  columnWrapper: {
+    gap: 12,
+    alignItems: 'flex-start',
+  },
+  gridItem: {
+    flex: 1,
   },
   emptyBox: {
     marginTop: 56,

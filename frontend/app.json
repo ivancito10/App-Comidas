@@ -3,7 +3,7 @@
     "name": "App Comida",
     "slug": "app-comida",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.appcomida.feria",

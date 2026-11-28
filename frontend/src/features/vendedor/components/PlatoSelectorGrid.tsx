@@ -1,5 +1,11 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Plato } from '../../../types/pedido.types';
 import { CARD_SHADOW, COLORS } from '../../../theme/theme';
@@ -25,6 +31,12 @@ export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
   onIncrementSegundo,
   onDecrementSegundo,
 }) => {
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
+  const tabletCardStyle = isTablet
+    ? { minWidth: '31%' as const, flexBasis: '31%' as const }
+    : undefined;
+
   return (
     <View style={styles.container}>
       {/* Sección SOPAS */}
@@ -42,7 +54,11 @@ export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
           return (
             <TouchableOpacity
               key={sopa.id}
-              style={[styles.dishCard, active && styles.dishCardActive]}
+              style={[
+                styles.dishCard,
+                tabletCardStyle,
+                active && styles.dishCardActive,
+              ]}
               onPress={() => onIncrementSopa(sopa)}
               activeOpacity={0.8}
             >
@@ -121,7 +137,11 @@ export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
           return (
             <TouchableOpacity
               key={seg.id}
-              style={[styles.dishCard, active && styles.dishCardActive]}
+              style={[
+                styles.dishCard,
+                tabletCardStyle,
+                active && styles.dishCardActive,
+              ]}
               onPress={() => onIncrementSegundo(seg)}
               activeOpacity={0.8}
             >

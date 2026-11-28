@@ -6,9 +6,11 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { Ionicons } from '@expo/vector-icons';
 import { loadServerUrl, setServerUrl } from '../core/api/axios.client';
 import { socketService } from '../core/socket/socket.service';
@@ -71,6 +73,28 @@ export const AppNavigator: React.FC = () => {
 
   const [quickModalidad, setQuickModalidad] = useState<ModalidadPedido>('MESA');
   const [quickRef, setQuickRef] = useState('');
+  const [isLandscapeLocked, setIsLandscapeLocked] = useState(false);
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
+
+  const handleToggleOrientation = async () => {
+    if (Platform.OS === 'web') return;
+    try {
+      if (isLandscape || isLandscapeLocked) {
+        await ScreenOrientation.lockAsync(
+          ScreenOrientation.OrientationLock.PORTRAIT_UP,
+        );
+        setIsLandscapeLocked(false);
+      } else {
+        await ScreenOrientation.lockAsync(
+          ScreenOrientation.OrientationLock.LANDSCAPE,
+        );
+        setIsLandscapeLocked(true);
+      }
+    } catch {
+      // Ignore on unsupported devices
+    }
+  };
 
   const {
     mesas,
@@ -149,6 +173,24 @@ export const AppNavigator: React.FC = () => {
         </View>
 
         <View style={styles.rightActions}>
+          {Platform.OS !== 'web' && (
+            <TouchableOpacity
+              style={styles.iconBtn}
+              onPress={handleToggleOrientation}
+              activeOpacity={0.75}
+            >
+              <Ionicons
+                name={
+                  isLandscape
+                    ? 'phone-portrait-outline'
+                    : 'phone-landscape-outline'
+                }
+                size={20}
+                color={COLORS.primary}
+              />
+            </TouchableOpacity>
+          )}
+
           <TouchableOpacity
             style={styles.iconBtn}
             onPress={() => setRole('COCINA')}
@@ -465,7 +507,7 @@ const styles = StyleSheet.create({
   screenRoot: {
     flex: 1,
     width: '100%',
-    maxWidth: Platform.OS === 'web' ? 760 : undefined,
+    maxWidth: Platform.OS === 'web' ? 1120 : undefined,
     backgroundColor: '#FAF8F5',
     ...(Platform.OS === 'web'
       ? {

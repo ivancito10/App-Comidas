@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   useWindowDimensions,
   View,
@@ -25,6 +26,15 @@ type CajaFilter =
   | { kind: 'LLEVAR' }
   | { kind: 'VENDEDOR'; nombre: string };
 
+type DatePreset = 'HOY' | 'AYER' | 'MES' | 'RANGO';
+
+function toYmd(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export const CajaScreen: React.FC = () => {
   const [pedidosHoy, setPedidosHoy] = useState<Pedido[]>([]);
   const [catalogo, setCatalogo] = useState<Plato[]>([]);
@@ -34,6 +44,9 @@ export const CajaScreen: React.FC = () => {
     breakdown: OrderBreakdown;
   } | null>(null);
   const [filter, setFilter] = useState<CajaFilter>({ kind: 'TODOS' });
+  const [datePreset, setDatePreset] = useState<DatePreset>('HOY');
+  const [desdeInput, setDesdeInput] = useState(() => toYmd(new Date()));
+  const [hastaInput, setHastaInput] = useState(() => toYmd(new Date()));
   const { width } = useWindowDimensions();
   const isWide = width >= 1200;
   const isTablet = width >= 768;
@@ -41,8 +54,29 @@ export const CajaScreen: React.FC = () => {
   const fetchHoy = useCallback(async () => {
     setLoading(true);
     try {
+      const params: Record<string, string> = {};
+      const now = new Date();
+      if (datePreset === 'HOY') {
+        const ymd = toYmd(now);
+        params.desde = ymd;
+        params.hasta = ymd;
+      } else if (datePreset === 'AYER') {
+        const ayer = new Date(now);
+        ayer.setDate(ayer.getDate() - 1);
+        const ymd = toYmd(ayer);
+        params.desde = ymd;
+        params.hasta = ymd;
+      } else if (datePreset === 'MES') {
+        const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+        params.desde = toYmd(firstDay);
+        params.hasta = toYmd(now);
+      } else if (datePreset === 'RANGO') {
+        if (desdeInput.trim()) params.desde = desdeInput.trim();
+        if (hastaInput.trim()) params.hasta = hastaInput.trim();
+      }
+
       const [pedidosRes, menuRes] = await Promise.all([
-        apiClient.get<Pedido[]>('/pedidos/hoy'),
+        apiClient.get<Pedido[]>('/pedidos/hoy', { params }),
         apiClient.get<Plato[]>('/menu/catalogo').catch(() => ({ data: [] as Plato[] })),
       ]);
       setPedidosHoy(pedidosRes.data);
@@ -54,7 +88,7 @@ export const CajaScreen: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [datePreset, desdeInput, hastaInput]);
 
   useEffect(() => {
     fetchHoy();
@@ -139,14 +173,23 @@ export const CajaScreen: React.FC = () => {
     }
   };
 
+  const periodLabel =
+    datePreset === 'HOY'
+      ? 'HOY'
+      : datePreset === 'AYER'
+        ? 'AYER'
+        : datePreset === 'MES'
+          ? 'ESTE MES'
+          : 'RANGO';
+
   const filterTitle =
     filter.kind === 'TODOS'
-      ? 'TOTAL VENDIDO HOY'
+      ? `TOTAL VENDIDO ${periodLabel}`
       : filter.kind === 'MESA'
-        ? 'TOTAL MESA HOY'
+        ? `TOTAL MESA (${periodLabel})`
         : filter.kind === 'LLEVAR'
-          ? 'TOTAL PARA LLEVAR HOY'
-          : `TOTAL ${filter.nombre.toUpperCase()} HOY`;
+          ? `TOTAL PARA LLEVAR (${periodLabel})`
+          : `TOTAL ${filter.nombre.toUpperCase()} (${periodLabel})`;
 
   return (
     <ScrollView
@@ -160,6 +203,59 @@ export const CajaScreen: React.FC = () => {
         />
       }
     >
+      {/* Filtro de fecha: Hoy | Ayer | Este mes | Rango */}
+      <View style={styles.dateBar}>
+        {(
+          [
+            { key: 'HOY', label: 'Hoy' },
+            { key: 'AYER', label: 'Ayer' },
+            { key: 'MES', label: 'Este mes' },
+            { key: 'RANGO', label: 'Rango' },
+          ] as Array<{ key: DatePreset; label: string }>
+        ).map((item) => {
+          const active = datePreset === item.key;
+          return (
+            <TouchableOpacity
+              key={item.key}
+              style={[styles.dateTab, active && styles.dateTabActive]}
+              onPress={() => setDatePreset(item.key)}
+            >
+              <Text
+                style={[styles.dateTabText, active && styles.dateTabTextActive]}
+              >
+                {item.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {datePreset === 'RANGO' && (
+        <View style={styles.rangeRow}>
+          <View style={styles.rangeField}>
+            <Text style={styles.rangeLabel}>Desde</Text>
+            <TextInput
+              style={styles.rangeInput}
+              value={desdeInput}
+              onChangeText={setDesdeInput}
+              placeholder="YYYY-MM-DD"
+            />
+          </View>
+          <View style={styles.rangeField}>
+            <Text style={styles.rangeLabel}>Hasta</Text>
+            <TextInput
+              style={styles.rangeInput}
+              value={hastaInput}
+              onChangeText={setHastaInput}
+              placeholder="YYYY-MM-DD"
+            />
+          </View>
+          <TouchableOpacity style={styles.rangeBtn} onPress={fetchHoy}>
+            <Ionicons name="search" size={18} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
+      )}
+
       {/* Filtros: Todos | Mesa | Para llevar | Personas (Feria) */}
       <ScrollView
         horizontal
@@ -431,6 +527,69 @@ const styles = StyleSheet.create({
     padding: 14,
     paddingBottom: 32,
     gap: 12,
+  },
+  dateBar: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.surfaceMuted,
+    borderRadius: 999,
+    padding: 4,
+    gap: 4,
+  },
+  dateTab: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 999,
+    alignItems: 'center',
+  },
+  dateTabActive: {
+    backgroundColor: COLORS.text,
+  },
+  dateTabText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  dateTabTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  rangeRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+    backgroundColor: COLORS.surface,
+    padding: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+  },
+  rangeField: {
+    flex: 1,
+    gap: 3,
+  },
+  rangeLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+  },
+  rangeInput: {
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  rangeBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   filterScroll: {
     flexGrow: 0,

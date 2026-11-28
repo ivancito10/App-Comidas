@@ -14,6 +14,7 @@ describe('CreatePedidoUseCase', () => {
       create: jest.fn(),
       findPendientes: jest.fn(),
       findToday: jest.fn(),
+      findByDateRange: jest.fn(),
       findById: jest.fn(),
       markDespachado: jest.fn(),
       despacharParcial: jest.fn(),

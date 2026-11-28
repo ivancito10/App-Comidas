@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CobrarPedidoDto, CreatePedidoDto } from '../../application/dtos/create-pedido.dto';
 import { DespacharParcialDto } from '../../application/dtos/update-estado.dto';
 import { CreatePedidoUseCase } from '../../application/use-cases/create-pedido.use-case';
@@ -28,7 +28,17 @@ export class PedidosController {
   }
 
   @Get('hoy')
-  getHoy() {
+  getHoy(
+    @Query('desde') desde?: string,
+    @Query('hasta') hasta?: string,
+  ) {
+    if (desde || hasta) {
+      const start = desde ? new Date(`${desde}T00:00:00.000`) : new Date(0);
+      const end = hasta ? new Date(`${hasta}T23:59:59.999`) : new Date();
+      if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
+        return this.pedidoRepo.findByDateRange(start, end);
+      }
+    }
     return this.pedidoRepo.findToday();
   }
 

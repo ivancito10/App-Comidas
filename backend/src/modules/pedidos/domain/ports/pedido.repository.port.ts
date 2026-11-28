@@ -30,6 +30,7 @@ export abstract class PedidoRepositoryPort {
   abstract create(input: CreatePedidoInput): Promise<Pedido>;
   abstract findPendientes(): Promise<Pedido[]>;
   abstract findToday(): Promise<Pedido[]>;
+  abstract findByDateRange(desde: Date, hasta: Date): Promise<Pedido[]>;
   abstract findById(id: string): Promise<Pedido | null>;
   abstract markDespachado(id: string): Promise<Pedido>;
   abstract despacharParcial(id: string, tipo: 'SOPA' | 'SEGUNDO'): Promise<Pedido>;

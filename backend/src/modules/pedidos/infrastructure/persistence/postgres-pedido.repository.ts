@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, MoreThanOrEqual, Repository } from 'typeorm';
+import { Between, DataSource, MoreThanOrEqual, Repository } from 'typeorm';
 import { PedidoOrmEntity } from '../../../../shared/database/entities/pedido.orm-entity';
 import { PedidoItemOrmEntity } from '../../../../shared/database/entities/pedido-item.orm-entity';
 import { PlatoOrmEntity } from '../../../../shared/database/entities/plato.orm-entity';
@@ -145,8 +145,14 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
   async findToday(): Promise<Pedido[]> {
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date();
+    endOfDay.setHours(23, 59, 59, 999);
+    return this.findByDateRange(startOfDay, endOfDay);
+  }
+
+  async findByDateRange(desde: Date, hasta: Date): Promise<Pedido[]> {
     const rows = await this.repo.find({
-      where: { creadoEn: MoreThanOrEqual(startOfDay) },
+      where: { creadoEn: Between(desde, hasta) },
       relations: ['items', 'items.sopa', 'items.segundo'],
       order: { creadoEn: 'DESC' },
     });

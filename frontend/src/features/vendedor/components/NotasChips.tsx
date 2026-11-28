@@ -112,6 +112,25 @@ export const NotasChips: React.FC<NotasChipsProps> = ({
         </View>
       )}
 
+      {onChangeCustomNote && (
+        <View style={styles.customRow}>
+          <TextInput
+            style={styles.customInput}
+            value={customNote}
+            onChangeText={onChangeCustomNote}
+            onSubmitEditing={onAddCustomNote}
+            returnKeyType="done"
+            placeholder="Detalle libre (ej. Poco fideo, Sopa tibia, Sin cebolla)..."
+            placeholderTextColor={COLORS.textMuted}
+          />
+          {customNote.trim().length > 0 && onAddCustomNote && (
+            <TouchableOpacity style={styles.customAddBtn} onPress={onAddCustomNote}>
+              <Ionicons name="add" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+
       <View style={styles.row}>
         {presetNotas.map((nota) => {
           const active = selectedNotas.includes(nota);
@@ -154,25 +173,6 @@ export const NotasChips: React.FC<NotasChipsProps> = ({
           );
         })}
       </View>
-
-      {onChangeCustomNote && (
-        <View style={styles.customRow}>
-          <TextInput
-            style={styles.customInput}
-            value={customNote}
-            onChangeText={onChangeCustomNote}
-            onSubmitEditing={onAddCustomNote}
-            returnKeyType="done"
-            placeholder="Detalle libre (ej. Poco fideo, Sopa tibia, Sin cebolla)..."
-            placeholderTextColor={COLORS.textMuted}
-          />
-          {customNote.trim().length > 0 && onAddCustomNote && (
-            <TouchableOpacity style={styles.customAddBtn} onPress={onAddCustomNote}>
-              <Ionicons name="add" size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-          )}
-        </View>
-      )}
     </View>
   );
 };

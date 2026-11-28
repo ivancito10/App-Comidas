@@ -103,11 +103,21 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
           </View>
         </View>
 
-        {pedido.referencia || pedido.vendedorNombre ? (
+        {pedido.ticketNumero || pedido.referencia || pedido.vendedorNombre ? (
           <View style={styles.refRow}>
-            {pedido.referencia ? (
-              <Text style={styles.referencia}>{pedido.referencia}</Text>
-            ) : null}
+            <View style={styles.refLeft}>
+              {pedido.ticketNumero ? (
+                <View style={styles.ticketPill}>
+                  <Ionicons name="ticket-outline" size={12} color="#FFFFFF" />
+                  <Text style={styles.ticketText}>
+                    Ticket {pedido.ticketNumero}
+                  </Text>
+                </View>
+              ) : null}
+              {pedido.referencia ? (
+                <Text style={styles.referencia}>{pedido.referencia}</Text>
+              ) : null}
+            </View>
             {pedido.vendedorNombre ? (
               <View style={styles.vendedorPill}>
                 <Ionicons name="person" size={12} color={COLORS.primaryDark} />
@@ -143,6 +153,7 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
                 {dishFilter !== 'SOPAS' && item.segundoNombre ? (
                   <Text style={styles.dishLine}>
                     Segundo: {item.segundoNombre}
+                    {item.presa ? ` • ${item.presa}` : ''}
                     {item.guarnicion ? ` (${item.guarnicion.toLowerCase()})` : ' (normal)'}
                   </Text>
                 ) : null}
@@ -229,8 +240,29 @@ const styles = StyleSheet.create({
     gap: 8,
     flexWrap: 'wrap',
   },
+  refLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+    flex: 1,
+  },
+  ticketPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.text,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  ticketText: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
   referencia: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '900',
     color: COLORS.text,
   },

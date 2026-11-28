@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,7 +21,7 @@ import { PlatoSelectorGrid } from '../components/PlatoSelectorGrid';
 import { NotasChips } from '../components/NotasChips';
 import { useCrearPedido } from '../hooks/useCrearPedido';
 import { CobrarModal } from '../../../components/CobrarModal';
-import { calculateOrderTotal } from '../../../utils/pricing';
+import { calculateOrderBreakdown } from '../../../utils/pricing';
 import { CARD_SHADOW, COLORS, SOFT_SHADOW } from '../../../theme/theme';
 
 interface OrderLine {
@@ -29,6 +31,7 @@ interface OrderLine {
   plato: Plato;
   nombre: string;
   guarnicion: Guarnicion | null;
+  presa: string | null;
   notas: string[];
   cantidad: number;
 }
@@ -68,6 +71,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
   } = useCrearPedido();
 
   const [modalidad, setModalidad] = useState<ModalidadPedido>(initialModalidad);
+  const [ticketNumero, setTicketNumero] = useState('');
   const [referencia, setReferencia] = useState(initialReferencia);
   const [lines, setLines] = useState<OrderLine[]>([]);
   const [activeLineKey, setActiveLineKey] = useState<string | null>(null);
@@ -109,6 +113,10 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
         setActiveLineKey(next[existingIdx].lineKey);
         return next;
       }
+      const firstAvailablePresa =
+        tipo === 'SEGUNDO' && plato.presas && plato.presas.length > 0
+          ? (plato.presas.find((p) => p.cantidad > 0)?.nombre ?? null)
+          : null;
       const newLine: OrderLine = {
         lineKey: `${tipo}-${plato.id}-${Date.now()}`,
         tipo,
@@ -116,6 +124,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
         plato,
         nombre: plato.nombre,
         guarnicion: null,
+        presa: firstAvailablePresa,
         notas: [],
         cantidad: 1,
       };
@@ -169,6 +178,12 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
     );
   };
 
+  const updateLinePresa = (lineKey: string, presa: string | null) => {
+    setLines((prev) =>
+      prev.map((l) => (l.lineKey === lineKey ? { ...l, presa } : l)),
+    );
+  };
+
   const toggleLineNota = (lineKey: string, nota: string) => {
     setLines((prev) =>
       prev.map((l) => {
@@ -216,9 +231,9 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
     };
   }, [lines]);
 
-  const totalCalculado = useMemo(
+  const breakdown = useMemo(
     () =>
-      calculateOrderTotal(
+      calculateOrderBreakdown(
         lines.map((l) => ({
           tipo: l.tipo,
           plato: l.plato,
@@ -227,6 +242,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
       ),
     [lines],
   );
+  const totalCalculado = breakdown.total;
 
   const handleEnviar = async (payment?: {
     totalFinal: number;
@@ -240,6 +256,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
 
     const result = await enviarPedido({
       modalidad,
+      ticketNumero: ticketNumero.trim() || null,
       referencia: referencia.trim() || null,
       vendedorNombre: vendedorNombre || null,
       totalCalculado,
@@ -251,6 +268,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
         sopaId: l.tipo === 'SOPA' ? l.platoId : null,
         segundoId: l.tipo === 'SEGUNDO' ? l.platoId : null,
         guarnicion: l.tipo === 'SEGUNDO' ? l.guarnicion : null,
+        presa: l.tipo === 'SEGUNDO' ? l.presa : null,
         notas: l.notas,
         cantidad: l.cantidad,
       })),
@@ -258,6 +276,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
 
     setLines([]);
     setActiveLineKey(null);
+    setTicketNumero('');
     setReferencia('');
     setCobrarOpen(false);
     setFeedback(
@@ -271,7 +290,11 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
   };
 
   return (
-    <View style={styles.root}>
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 20}
+    >
       {(!isOnline || pendingOfflineCount > 0) && (
         <TouchableOpacity style={styles.offlineBanner} onPress={syncOfflineQueue}>
           <Ionicons name="cloud-offline-outline" size={16} color={COLORS.warning} />
@@ -307,10 +330,12 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
       >
         <ModalidadTabs
           modalidad={modalidad}
+          ticketNumero={ticketNumero}
           referencia={referencia}
           mesas={mesas}
           caseras={caseras}
           onSelectModalidad={setModalidad}
+          onChangeTicketNumero={setTicketNumero}
           onChangeReferencia={setReferencia}
         />
 
@@ -358,6 +383,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
                     <View style={{ flex: 1 }}>
                       <Text style={styles.lineName}>
                         {l.nombre}
+                        {l.tipo === 'SEGUNDO' && l.presa ? ` • ${l.presa}` : ''}
                         {l.tipo === 'SEGUNDO'
                           ? ` • ${l.guarnicion ? l.guarnicion.toLowerCase() : 'normal'}`
                           : ''}
@@ -379,6 +405,50 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
                 );
               })}
             </View>
+
+            {activeLine &&
+              activeLine.tipo === 'SEGUNDO' &&
+              activeLine.plato.presas &&
+              activeLine.plato.presas.length > 0 && (
+                <View style={styles.guarnicionBox}>
+                  <Text style={styles.subLabel}>
+                    Presa para: {activeLine.nombre}
+                  </Text>
+                  <View style={styles.presasWrap}>
+                    {activeLine.plato.presas.map((p) => {
+                      const agotada = p.cantidad <= 0;
+                      const active = activeLine.presa === p.nombre;
+                      return (
+                        <TouchableOpacity
+                          key={p.nombre}
+                          disabled={agotada}
+                          style={[
+                            styles.presaChip,
+                            active && styles.presaChipActive,
+                            agotada && styles.presaChipDisabled,
+                          ]}
+                          onPress={() =>
+                            updateLinePresa(
+                              activeLine.lineKey,
+                              active ? null : p.nombre,
+                            )
+                          }
+                        >
+                          <Text
+                            style={[
+                              styles.presaChipText,
+                              active && styles.presaChipTextActive,
+                              agotada && styles.presaChipTextDisabled,
+                            ]}
+                          >
+                            {p.nombre} ({p.cantidad})
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
 
             {activeLine && activeLine.tipo === 'SEGUNDO' && (
               <View style={styles.guarnicionBox}>
@@ -479,11 +549,12 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
       <CobrarModal
         visible={cobrarOpen}
         totalCalculado={totalCalculado}
+        breakdown={breakdown}
         confirmLabel="Cobrar y Enviar"
         onClose={() => setCobrarOpen(false)}
         onConfirm={(payment) => handleEnviar(payment)}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 
@@ -657,6 +728,40 @@ const styles = StyleSheet.create({
   guarnicionTextActive: {
     color: '#FFFFFF',
     fontWeight: '800',
+  },
+  presasWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  presaChip: {
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: COLORS.primaryBorder,
+  },
+  presaChipActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  presaChipDisabled: {
+    backgroundColor: COLORS.surfaceMuted,
+    borderColor: COLORS.border,
+    opacity: 0.55,
+  },
+  presaChipText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.primaryDark,
+  },
+  presaChipTextActive: {
+    color: '#FFFFFF',
+  },
+  presaChipTextDisabled: {
+    color: COLORS.textMuted,
+    textDecorationLine: 'line-through',
   },
   footer: {
     flexDirection: 'row',

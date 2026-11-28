@@ -142,6 +142,7 @@ export const CajaScreen: React.FC = () => {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.filterScroll}
         contentContainerStyle={styles.filterRow}
       >
         <TouchableOpacity
@@ -310,7 +311,9 @@ export const CajaScreen: React.FC = () => {
             <View style={styles.orderTop}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.orderRef}>
-                  {p.referencia || p.modalidad}
+                  {p.ticketNumero ? `Ticket ${p.ticketNumero}` : ''}
+                  {p.ticketNumero && p.referencia ? ' • ' : ''}
+                  {p.referencia || (!p.ticketNumero ? p.modalidad : '')}
                   {p.vendedorNombre ? ` • ${p.vendedorNombre}` : ''}
                 </Text>
                 <Text style={styles.orderMeta}>
@@ -389,18 +392,23 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
     gap: 12,
   },
+  filterScroll: {
+    flexGrow: 0,
+    maxHeight: 48,
+  },
   filterRow: {
     gap: 8,
     paddingVertical: 2,
     alignItems: 'center',
   },
   filterChip: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     backgroundColor: COLORS.surface,
-    paddingHorizontal: 13,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: COLORS.border,

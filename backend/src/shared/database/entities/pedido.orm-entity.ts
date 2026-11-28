@@ -18,6 +18,9 @@ export class PedidoOrmEntity {
   @Column({ type: 'varchar', length: 20 })
   modalidad: ModalidadPedido;
 
+  @Column({ name: 'ticket_numero', type: 'varchar', length: 40, nullable: true })
+  ticketNumero: string | null;
+
   @Column({ type: 'varchar', length: 120, nullable: true })
   referencia: string | null;
 

@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, MoreThanOrEqual, Repository } from 'typeorm';
 import { PedidoOrmEntity } from '../../../../shared/database/entities/pedido.orm-entity';
 import { PedidoItemOrmEntity } from '../../../../shared/database/entities/pedido-item.orm-entity';
+import { PlatoOrmEntity } from '../../../../shared/database/entities/plato.orm-entity';
 import { Pedido } from '../../domain/entities/pedido.entity';
 import {
   CobrarPedidoInput,
@@ -35,6 +36,7 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
         segundoId: item.segundoId,
         segundoNombre: item.segundo?.nombre ?? null,
         guarnicion: item.guarnicion,
+        presa: item.presa ?? null,
         notas: item.notas ?? [],
         cantidad: item.cantidad,
       })),
@@ -46,6 +48,7 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
         : null,
       row.cambio !== null && row.cambio !== undefined ? Number(row.cambio) : null,
       Boolean(row.pagado),
+      row.ticketNumero ?? null,
     );
   }
 
@@ -57,6 +60,7 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
     try {
       const pedidoEntity = queryRunner.manager.create(PedidoOrmEntity, {
         modalidad: input.modalidad,
+        ticketNumero: input.ticketNumero ?? null,
         referencia: input.referencia,
         vendedorNombre: input.vendedorNombre ?? null,
         totalCalculado: input.totalCalculado ?? 0,
@@ -68,12 +72,44 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
       });
       const savedPedido = await queryRunner.manager.save(pedidoEntity);
 
+      // Descontar stock de presas dentro de la misma transacción
+      for (const item of input.items) {
+        if (item.segundoId && item.presa) {
+          const plato = await queryRunner.manager.findOne(PlatoOrmEntity, {
+            where: { id: item.segundoId },
+          });
+          if (plato && Array.isArray(plato.presas) && plato.presas.length > 0) {
+            const idx = plato.presas.findIndex(
+              (p) => p.nombre.trim().toLowerCase() === item.presa!.trim().toLowerCase(),
+            );
+            if (idx >= 0) {
+              if (plato.presas[idx].cantidad < item.cantidad) {
+                throw new BadRequestException(
+                  `Stock insuficiente de ${plato.presas[idx].nombre} en ${plato.nombre}`,
+                );
+              }
+              const nextPresas = [...plato.presas];
+              nextPresas[idx] = {
+                ...nextPresas[idx],
+                cantidad: nextPresas[idx].cantidad - item.cantidad,
+              };
+              await queryRunner.manager.update(
+                PlatoOrmEntity,
+                { id: plato.id },
+                { presas: nextPresas },
+              );
+            }
+          }
+        }
+      }
+
       const itemEntities = input.items.map((item) =>
         queryRunner.manager.create(PedidoItemOrmEntity, {
           pedidoId: savedPedido.id,
           sopaId: item.sopaId,
           segundoId: item.segundoId,
           guarnicion: item.guarnicion,
+          presa: item.presa ?? null,
           notas: item.notas,
           cantidad: item.cantidad,
         }),

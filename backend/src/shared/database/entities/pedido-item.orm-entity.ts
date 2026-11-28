@@ -41,6 +41,9 @@ export class PedidoItemOrmEntity {
   @Column({ type: 'varchar', length: 20, nullable: true })
   guarnicion: Guarnicion | null;
 
+  @Column({ type: 'varchar', length: 60, nullable: true })
+  presa: string | null;
+
   @Column({ type: 'jsonb', default: () => "'[]'" })
   notas: string[];
 

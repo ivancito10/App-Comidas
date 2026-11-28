@@ -15,6 +15,7 @@ describe('ToggleAgotadoUseCase', () => {
       findCatalogo: jest.fn(),
       findById: jest.fn(),
       createPlato: jest.fn(),
+      updatePlato: jest.fn(),
       updatePrecios: jest.fn(),
       setAgotado: jest.fn(),
       setActivoHoy: jest.fn(),

@@ -6,10 +6,12 @@ import { CARD_SHADOW, COLORS } from '../../../theme/theme';
 
 interface ModalidadTabsProps {
   modalidad: ModalidadPedido;
+  ticketNumero: string;
   referencia: string;
   mesas: Referencia[];
   caseras: Referencia[];
   onSelectModalidad: (m: ModalidadPedido) => void;
+  onChangeTicketNumero: (t: string) => void;
   onChangeReferencia: (ref: string) => void;
 }
 
@@ -28,10 +30,12 @@ const FAMILIA_TAGS = ['Fam 1', 'Fam 2', 'Fam 3', 'Izq', 'Centro', 'Der'];
 
 export const ModalidadTabs: React.FC<ModalidadTabsProps> = ({
   modalidad,
+  ticketNumero,
   referencia,
   mesas,
   caseras,
   onSelectModalidad,
+  onChangeTicketNumero,
   onChangeReferencia,
 }) => {
   const quickOptions =
@@ -130,24 +134,37 @@ export const ModalidadTabs: React.FC<ModalidadTabsProps> = ({
           </View>
         )}
 
-        <View style={styles.inputWrap}>
-          <Ionicons name="ticket-outline" size={18} color={COLORS.textMuted} />
-          <TextInput
-            style={styles.input}
-            value={referencia}
-            onChangeText={onChangeReferencia}
-            placeholder={
-              modalidad === 'MESA'
-                ? 'Mesa / familia (se genera Ticket # automático)'
-                : 'Casera / referencia (se genera Ticket # automático)'
-            }
-            placeholderTextColor={COLORS.textMuted}
-          />
-          {referencia.length > 0 && (
-            <TouchableOpacity onPress={() => onChangeReferencia('')}>
-              <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
-            </TouchableOpacity>
-          )}
+        <View style={styles.dualInputsRow}>
+          <View style={[styles.inputWrap, styles.ticketInputWrap]}>
+            <Ionicons name="ticket-outline" size={16} color={COLORS.primary} />
+            <TextInput
+              style={styles.input}
+              value={ticketNumero}
+              onChangeText={onChangeTicketNumero}
+              placeholder="Ticket # (auto)"
+              placeholderTextColor={COLORS.textMuted}
+            />
+          </View>
+
+          <View style={[styles.inputWrap, { flex: 1 }]}>
+            <Ionicons name="person-outline" size={16} color={COLORS.textMuted} />
+            <TextInput
+              style={styles.input}
+              value={referencia}
+              onChangeText={onChangeReferencia}
+              placeholder={
+                modalidad === 'MESA'
+                  ? 'Mesa / Familia'
+                  : 'Referencia / Persona'
+              }
+              placeholderTextColor={COLORS.textMuted}
+            />
+            {referencia.length > 0 && (
+              <TouchableOpacity onPress={() => onChangeReferencia('')}>
+                <Ionicons name="close-circle" size={16} color={COLORS.textMuted} />
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
       </View>
     </View>
@@ -239,15 +256,22 @@ const styles = StyleSheet.create({
   famChipTextActive: {
     color: '#FFFFFF',
   },
+  dualInputsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  ticketInputWrap: {
+    width: 126,
+  },
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     backgroundColor: COLORS.bg,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 14,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 9,
   },
   input: {

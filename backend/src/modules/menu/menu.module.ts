@@ -6,6 +6,7 @@ import { PostgresMenuRepository } from './infrastructure/persistence/postgres-me
 import { GetMenuHoyUseCase } from './application/use-cases/get-menu-hoy.use-case';
 import { ToggleAgotadoUseCase } from './application/use-cases/toggle-agotado.use-case';
 import { CreatePlatoUseCase } from './application/use-cases/create-plato.use-case';
+import { UpdatePlatoUseCase } from './application/use-cases/update-plato.use-case';
 import { MenuController } from './infrastructure/controllers/menu.controller';
 import { PedidosModule } from '../pedidos/pedidos.module';
 
@@ -23,6 +24,7 @@ import { PedidosModule } from '../pedidos/pedidos.module';
     GetMenuHoyUseCase,
     ToggleAgotadoUseCase,
     CreatePlatoUseCase,
+    UpdatePlatoUseCase,
   ],
   exports: [MenuRepositoryPort],
 })

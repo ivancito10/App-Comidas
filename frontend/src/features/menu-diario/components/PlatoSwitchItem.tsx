@@ -1,12 +1,5 @@
-import React, { useState } from 'react';
-import {
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import React from 'react';
+import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Plato } from '../../../types/pedido.types';
 import { CARD_SHADOW, COLORS } from '../../../theme/theme';
@@ -15,32 +8,17 @@ interface PlatoSwitchItemProps {
   plato: Plato;
   onToggleActivo: (id: string, activoHoy: boolean) => void;
   onToggleAgotado: (id: string, agotado: boolean) => void;
-  onUpdatePrecios: (
-    id: string,
-    precioAlmuerzo: number,
-    precioSuelto: number,
-  ) => void;
+  onEdit: (plato: Plato) => void;
 }
 
 export const PlatoSwitchItem: React.FC<PlatoSwitchItemProps> = ({
   plato,
   onToggleActivo,
   onToggleAgotado,
-  onUpdatePrecios,
+  onEdit,
 }) => {
   const isSopa = plato.tipo === 'SOPA';
-  const [editingPrice, setEditingPrice] = useState(false);
-  const [pAlmuerzo, setPAlmuerzo] = useState(String(plato.precioAlmuerzo ?? 15));
-  const [pSuelto, setPSuelto] = useState(
-    String(plato.precioSuelto ?? (isSopa ? 6 : 12)),
-  );
-
-  const handleSavePrices = () => {
-    const a = Number(pAlmuerzo) || 0;
-    const s = Number(pSuelto) || 0;
-    onUpdatePrecios(plato.id, a, s);
-    setEditingPrice(false);
-  };
+  const presas = plato.presas ?? [];
 
   return (
     <View style={[styles.card, plato.agotado && styles.cardAgotado]}>
@@ -75,17 +53,28 @@ export const PlatoSwitchItem: React.FC<PlatoSwitchItemProps> = ({
           <Text style={[styles.nombre, plato.agotado && styles.nombreAgotado]}>
             {plato.nombre}
           </Text>
-          <TouchableOpacity
-            style={styles.priceBadge}
-            onPress={() => setEditingPrice((v) => !v)}
-          >
-            <Text style={styles.priceText}>
-              {isSopa
-                ? `Suelta: ${plato.precioSuelto ?? 6} Bs`
-                : `C/sopa: ${plato.precioAlmuerzo ?? 15} Bs • Suelto: ${plato.precioSuelto ?? 12} Bs`}
+          <View style={styles.badgesRow}>
+            <View style={styles.priceBadge}>
+              <Text style={styles.priceText}>
+                {isSopa
+                  ? `Suelta: ${plato.precioSuelto ?? 6} Bs`
+                  : `C/sopa: ${plato.precioAlmuerzo ?? 15} Bs • Suelto: ${plato.precioSuelto ?? 12} Bs`}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.editPill}
+              onPress={() => onEdit(plato)}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="create-outline" size={12} color={COLORS.info} />
+              <Text style={styles.editPillText}>Editar</Text>
+            </TouchableOpacity>
+          </View>
+          {presas.length > 0 && (
+            <Text style={styles.presasText} numberOfLines={2}>
+              Presas: {presas.map((p) => `${p.nombre} (${p.cantidad})`).join(' • ')}
             </Text>
-            <Ionicons name="pencil" size={11} color={COLORS.primary} />
-          </TouchableOpacity>
+          )}
         </View>
 
         <View style={styles.controls}>
@@ -120,36 +109,6 @@ export const PlatoSwitchItem: React.FC<PlatoSwitchItemProps> = ({
           )}
         </View>
       </View>
-
-      {editingPrice && (
-        <View style={styles.priceEditRow}>
-          {!isSopa && (
-            <View style={styles.priceInputBox}>
-              <Text style={styles.priceInputLabel}>Con sopa (Bs)</Text>
-              <TextInput
-                style={styles.priceInput}
-                value={pAlmuerzo}
-                onChangeText={setPAlmuerzo}
-                keyboardType="numeric"
-              />
-            </View>
-          )}
-          <View style={styles.priceInputBox}>
-            <Text style={styles.priceInputLabel}>
-              {isSopa ? 'Sopa suelta (Bs)' : 'Suelto (Bs)'}
-            </Text>
-            <TextInput
-              style={styles.priceInput}
-              value={pSuelto}
-              onChangeText={setPSuelto}
-              keyboardType="numeric"
-            />
-          </View>
-          <TouchableOpacity style={styles.savePriceBtn} onPress={handleSavePrices}>
-            <Text style={styles.savePriceText}>Guardar</Text>
-          </TouchableOpacity>
-        </View>
-      )}
     </View>
   );
 };
@@ -162,7 +121,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.borderLight,
     marginBottom: 10,
-    gap: 10,
     ...CARD_SHADOW,
   },
   cardAgotado: {
@@ -183,7 +141,7 @@ const styles = StyleSheet.create({
   },
   info: {
     flex: 1,
-    gap: 2,
+    gap: 3,
   },
   tipoTag: {
     fontSize: 10,
@@ -200,21 +158,43 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
     color: COLORS.danger,
   },
-  priceBadge: {
+  badgesRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 5,
-    alignSelf: 'flex-start',
+    gap: 6,
+    marginTop: 2,
+  },
+  priceBadge: {
     backgroundColor: COLORS.primarySoft,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
-    marginTop: 2,
   },
   priceText: {
     fontSize: 11,
     fontWeight: '800',
     color: COLORS.primaryDark,
+  },
+  editPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: COLORS.infoSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  editPillText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.info,
+  },
+  presasText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+    marginTop: 2,
   },
   controls: {
     flexDirection: 'row',
@@ -242,45 +222,6 @@ const styles = StyleSheet.create({
   },
   agotadoBtnText: {
     fontSize: 11,
-    fontWeight: '800',
-  },
-  priceEditRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.borderLight,
-  },
-  priceInputBox: {
-    flex: 1,
-    gap: 3,
-  },
-  priceInputLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.textSecondary,
-  },
-  priceInput: {
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-  savePriceBtn: {
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
-  },
-  savePriceText: {
-    color: '#FFFFFF',
-    fontSize: 12,
     fontWeight: '800',
   },
 });

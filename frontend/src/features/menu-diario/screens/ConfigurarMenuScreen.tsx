@@ -2,7 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -11,9 +15,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiClient } from '../../../core/api/axios.client';
-import { Plato, TipoPlato } from '../../../types/pedido.types';
+import { Plato, PresaStock, TipoPlato } from '../../../types/pedido.types';
 import { PlatoSwitchItem } from '../components/PlatoSwitchItem';
-import { CARD_SHADOW, COLORS } from '../../../theme/theme';
+import { CARD_SHADOW, COLORS, SOFT_SHADOW } from '../../../theme/theme';
+
+const PRESET_PRESAS = ['Ala', 'Entrepierna', 'Pecho', 'Pierna'];
 
 export const ConfigurarMenuScreen: React.FC = () => {
   const [catalogo, setCatalogo] = useState<Plato[]>([]);
@@ -22,6 +28,16 @@ export const ConfigurarMenuScreen: React.FC = () => {
   const [nuevoTipo, setNuevoTipo] = useState<TipoPlato>('SEGUNDO');
   const [precioAlmuerzo, setPrecioAlmuerzo] = useState('15');
   const [precioSuelto, setPrecioSuelto] = useState('12');
+
+  // Modal edición completa
+  const [editingPlato, setEditingPlato] = useState<Plato | null>(null);
+  const [editNombre, setEditNombre] = useState('');
+  const [editTipo, setEditTipo] = useState<TipoPlato>('SEGUNDO');
+  const [editPrecioAlmuerzo, setEditPrecioAlmuerzo] = useState('15');
+  const [editPrecioSuelto, setEditPrecioSuelto] = useState('12');
+  const [editPresas, setEditPresas] = useState<PresaStock[]>([]);
+  const [newPresaNombre, setNewPresaNombre] = useState('');
+  const [newPresaCantidad, setNewPresaCantidad] = useState('10');
 
   const fetchCatalogo = useCallback(async () => {
     setLoading(true);
@@ -71,19 +87,72 @@ export const ConfigurarMenuScreen: React.FC = () => {
     }
   };
 
-  const handleUpdatePrecios = async (
-    id: string,
-    nextAlmuerzo: number,
-    nextSuelto: number,
-  ) => {
+  const openEditModal = (plato: Plato) => {
+    setEditingPlato(plato);
+    setEditNombre(plato.nombre);
+    setEditTipo(plato.tipo);
+    setEditPrecioAlmuerzo(String(plato.precioAlmuerzo ?? 15));
+    setEditPrecioSuelto(
+      String(plato.precioSuelto ?? (plato.tipo === 'SOPA' ? 6 : 12)),
+    );
+    setEditPresas(plato.presas ? plato.presas.map((p) => ({ ...p })) : []);
+    setNewPresaNombre('');
+    setNewPresaCantidad('10');
+  };
+
+  const handleAddPresa = (presetNombre?: string) => {
+    const nombre = (presetNombre ?? newPresaNombre).trim();
+    if (!nombre) return;
+    const cantidad = Math.max(0, Number(newPresaCantidad) || 0);
+    setEditPresas((prev) => {
+      const idx = prev.findIndex(
+        (p) => p.nombre.toLowerCase() === nombre.toLowerCase(),
+      );
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], cantidad: next[idx].cantidad + cantidad };
+        return next;
+      }
+      return [...prev, { nombre, cantidad }];
+    });
+    if (!presetNombre) setNewPresaNombre('');
+  };
+
+  const handleUpdatePresaQty = (index: number, delta: number) => {
+    setEditPresas((prev) =>
+      prev.map((p, i) =>
+        i === index ? { ...p, cantidad: Math.max(0, p.cantidad + delta) } : p,
+      ),
+    );
+  };
+
+  const handleRemovePresa = (index: number) => {
+    setEditPresas((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingPlato) return;
+    const nombre = editNombre.trim();
+    if (!nombre) {
+      Alert.alert('Nombre requerido', 'El plato debe tener un nombre.');
+      return;
+    }
+
     try {
-      const { data } = await apiClient.patch<Plato>(`/menu/${id}/precios`, {
-        precioAlmuerzo: nextAlmuerzo,
-        precioSuelto: nextSuelto,
-      });
-      setCatalogo((prev) => prev.map((p) => (p.id === id ? data : p)));
+      const { data } = await apiClient.patch<Plato>(
+        `/menu/${editingPlato.id}`,
+        {
+          nombre,
+          tipo: editTipo,
+          precioAlmuerzo: editTipo === 'SOPA' ? 0 : Number(editPrecioAlmuerzo) || 0,
+          precioSuelto: Number(editPrecioSuelto) || 0,
+          presas: editTipo === 'SEGUNDO' ? editPresas : [],
+        },
+      );
+      setCatalogo((prev) => prev.map((p) => (p.id === data.id ? data : p)));
+      setEditingPlato(null);
     } catch {
-      Alert.alert('Error', 'No se pudieron actualizar los precios.');
+      Alert.alert('Error', 'No se pudo guardar la edición del plato.');
     }
   };
 
@@ -115,7 +184,11 @@ export const ConfigurarMenuScreen: React.FC = () => {
   };
 
   return (
-    <View style={styles.root}>
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 20}
+    >
       <View style={styles.addCard}>
         <View style={styles.headerRow}>
           <Text style={styles.addTitle}>Agregar plato al catálogo</Text>
@@ -197,6 +270,7 @@ export const ConfigurarMenuScreen: React.FC = () => {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={loading}
@@ -209,11 +283,180 @@ export const ConfigurarMenuScreen: React.FC = () => {
             plato={item}
             onToggleActivo={handleToggleActivo}
             onToggleAgotado={handleToggleAgotado}
-            onUpdatePrecios={handleUpdatePrecios}
+            onEdit={openEditModal}
           />
         )}
       />
-    </View>
+
+      {/* Modal edición completa + presas */}
+      <Modal
+        visible={Boolean(editingPlato)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditingPlato(null)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Editar Plato</Text>
+              <TouchableOpacity onPress={() => setEditingPlato(null)}>
+                <Ionicons name="close" size={22} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.modalScroll}
+            >
+              <Text style={styles.priceLabel}>Nombre del plato</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={editNombre}
+                onChangeText={setEditNombre}
+              />
+
+              <Text style={styles.priceLabel}>Tipo</Text>
+              <View style={styles.tipoRow}>
+                {(['SOPA', 'SEGUNDO'] as TipoPlato[]).map((t) => {
+                  const active = editTipo === t;
+                  return (
+                    <TouchableOpacity
+                      key={t}
+                      style={[styles.tipoBtn, active && styles.tipoBtnActive]}
+                      onPress={() => setEditTipo(t)}
+                    >
+                      <Text
+                        style={[styles.tipoText, active && styles.tipoTextActive]}
+                      >
+                        {t === 'SOPA' ? 'Sopa' : 'Segundo'}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={styles.priceInputsRow}>
+                {editTipo === 'SEGUNDO' && (
+                  <View style={styles.priceField}>
+                    <Text style={styles.priceLabel}>Precio con sopa (Bs)</Text>
+                    <TextInput
+                      style={styles.priceInput}
+                      value={editPrecioAlmuerzo}
+                      onChangeText={setEditPrecioAlmuerzo}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                )}
+                <View style={styles.priceField}>
+                  <Text style={styles.priceLabel}>
+                    {editTipo === 'SOPA' ? 'Sopa suelta (Bs)' : 'Suelto (Bs)'}
+                  </Text>
+                  <TextInput
+                    style={styles.priceInput}
+                    value={editPrecioSuelto}
+                    onChangeText={setEditPrecioSuelto}
+                    keyboardType="numeric"
+                  />
+                </View>
+              </View>
+
+              {editTipo === 'SEGUNDO' && (
+                <View style={styles.presasSection}>
+                  <Text style={styles.presasSectionTitle}>
+                    Presas con stock finito (opcional)
+                  </Text>
+
+                  <View style={styles.presetPresasRow}>
+                    {PRESET_PRESAS.map((preset) => (
+                      <TouchableOpacity
+                        key={preset}
+                        style={styles.presetChip}
+                        onPress={() => handleAddPresa(preset)}
+                      >
+                        <Text style={styles.presetChipText}>+ {preset}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  <View style={styles.addPresaRow}>
+                    <TextInput
+                      style={[styles.priceInput, { flex: 1 }]}
+                      value={newPresaNombre}
+                      onChangeText={setNewPresaNombre}
+                      placeholder="Nombre presa"
+                      placeholderTextColor={COLORS.textMuted}
+                    />
+                    <TextInput
+                      style={[styles.priceInput, { width: 64, textAlign: 'center' }]}
+                      value={newPresaCantidad}
+                      onChangeText={setNewPresaCantidad}
+                      keyboardType="numeric"
+                      placeholder="Cant"
+                    />
+                    <TouchableOpacity
+                      style={styles.addPresaBtn}
+                      onPress={() => handleAddPresa()}
+                    >
+                      <Ionicons name="add" size={20} color="#FFFFFF" />
+                    </TouchableOpacity>
+                  </View>
+
+                  {editPresas.map((p, idx) => (
+                    <View key={`${p.nombre}-${idx}`} style={styles.presaItemRow}>
+                      <Text style={styles.presaItemName}>{p.nombre}</Text>
+                      <View style={styles.presaStepper}>
+                        <TouchableOpacity
+                          style={styles.presaStepBtn}
+                          onPress={() => handleUpdatePresaQty(idx, -1)}
+                        >
+                          <Ionicons name="remove" size={14} color={COLORS.text} />
+                        </TouchableOpacity>
+                        <Text style={styles.presaQtyVal}>{p.cantidad}</Text>
+                        <TouchableOpacity
+                          style={[
+                            styles.presaStepBtn,
+                            { backgroundColor: COLORS.primary },
+                          ]}
+                          onPress={() => handleUpdatePresaQty(idx, 1)}
+                        >
+                          <Ionicons name="add" size={14} color="#FFFFFF" />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.presaDelBtn}
+                          onPress={() => handleRemovePresa(idx)}
+                        >
+                          <Ionicons
+                            name="trash-outline"
+                            size={15}
+                            color={COLORS.danger}
+                          />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </ScrollView>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalCancel}
+                onPress={() => setEditingPlato(null)}
+              >
+                <Text style={styles.modalCancelText}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.modalSave} onPress={handleSaveEdit}>
+                <Text style={styles.modalSaveText}>Guardar cambios</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </KeyboardAvoidingView>
   );
 };
 
@@ -333,6 +576,150 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: 14,
-    paddingBottom: 28,
+    paddingBottom: 40,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(24,24,27,0.55)',
+    justifyContent: 'center',
+    padding: 18,
+  },
+  modalCard: {
+    maxHeight: '88%',
+    backgroundColor: COLORS.surface,
+    borderRadius: 22,
+    padding: 18,
+    gap: 12,
+    ...CARD_SHADOW,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: COLORS.text,
+  },
+  modalScroll: {
+    gap: 10,
+    paddingBottom: 8,
+  },
+  modalInput: {
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  presasSection: {
+    gap: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderLight,
+  },
+  presasSectionTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  presetPresasRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  presetChip: {
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  presetChipText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.primaryDark,
+  },
+  addPresaRow: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  addPresaBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  presaItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.bg,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  presaItemName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  presaStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  presaStepBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: COLORS.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  presaQtyVal: {
+    minWidth: 22,
+    textAlign: 'center',
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  presaDelBtn: {
+    padding: 4,
+    marginLeft: 4,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    paddingTop: 6,
+  },
+  modalCancel: {
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  modalCancelText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  modalSave: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 999,
+    ...SOFT_SHADOW,
+  },
+  modalSaveText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
   },
 });

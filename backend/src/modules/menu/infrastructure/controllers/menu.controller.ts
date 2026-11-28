@@ -2,10 +2,12 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestj
 import { GetMenuHoyUseCase } from '../../application/use-cases/get-menu-hoy.use-case';
 import { ToggleAgotadoUseCase } from '../../application/use-cases/toggle-agotado.use-case';
 import { CreatePlatoUseCase } from '../../application/use-cases/create-plato.use-case';
+import { UpdatePlatoUseCase } from '../../application/use-cases/update-plato.use-case';
 import { ToggleAgotadoDto } from '../../application/dtos/toggle-agotado.dto';
 import {
   CreatePlatoDto,
   ToggleActivoDto,
+  UpdatePlatoDto,
   UpdatePreciosDto,
 } from '../../application/dtos/create-plato.dto';
 import { MenuRepositoryPort } from '../../domain/ports/menu.repository.port';
@@ -17,6 +19,7 @@ export class MenuController {
     private readonly getMenuHoyUseCase: GetMenuHoyUseCase,
     private readonly toggleAgotadoUseCase: ToggleAgotadoUseCase,
     private readonly createPlatoUseCase: CreatePlatoUseCase,
+    private readonly updatePlatoUseCase: UpdatePlatoUseCase,
     private readonly menuRepo: MenuRepositoryPort,
     private readonly menuNotifier: MenuNotifierPort,
   ) {}
@@ -42,6 +45,14 @@ export class MenuController {
     const menuHoy = await this.menuRepo.findMenuHoy();
     this.menuNotifier.notifyMenuActualizado(menuHoy);
     return catalogo;
+  }
+
+  @Patch(':id')
+  updatePlato(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdatePlatoDto,
+  ) {
+    return this.updatePlatoUseCase.execute(id, dto);
   }
 
   @Patch(':id/precios')

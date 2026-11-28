@@ -27,15 +27,16 @@ describe('CreatePedidoUseCase', () => {
   });
 
   it('creates an order with auto-correlative reference and notifies kitchen', async () => {
-    const saved = new Pedido('p-1', 'FERIA', 'Ticket #5', 'PENDIENTE', new Date(), [
+    const saved = new Pedido('p-1', 'FERIA', null, 'PENDIENTE', new Date(), [
       {
         sopaId: 'sopa-1',
         segundoId: 'seg-1',
         guarnicion: 'ARROZ',
+        presa: null,
         notas: ['Sin llajwa'],
         cantidad: 1,
       },
-    ]);
+    ], null, 0, 0, null, null, false, '#5');
     repo.create.mockResolvedValue(saved);
 
     const result = await useCase.execute({
@@ -52,7 +53,8 @@ describe('CreatePedidoUseCase', () => {
 
     expect(repo.create).toHaveBeenCalledWith({
       modalidad: 'FERIA',
-      referencia: 'Ticket #5',
+      ticketNumero: '#5',
+      referencia: null,
       vendedorNombre: null,
       totalCalculado: 0,
       totalFinal: 0,
@@ -64,13 +66,14 @@ describe('CreatePedidoUseCase', () => {
           sopaId: 'sopa-1',
           segundoId: 'seg-1',
           guarnicion: 'ARROZ',
+          presa: null,
           notas: ['Sin llajwa'],
           cantidad: 1,
         },
       ],
     });
     expect(notifier.notifyNuevoPedido).toHaveBeenCalledWith(saved);
-    expect(result.referencia).toBe('Ticket #5');
+    expect(result.ticketNumero).toBe('#5');
   });
 
   it('throws BadRequestException if an item has neither sopa nor segundo', async () => {

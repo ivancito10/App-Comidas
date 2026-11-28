@@ -10,9 +10,16 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { CARD_SHADOW, COLORS, SOFT_SHADOW } from '../theme/theme';
 
+interface OrderBreakdownProp {
+  almuerzos: number;
+  sopasSueltas: number;
+  segundosSueltos: number;
+}
+
 interface CobrarModalProps {
   visible: boolean;
   totalCalculado: number;
+  breakdown?: OrderBreakdownProp;
   title?: string;
   confirmLabel?: string;
   onClose: () => void;
@@ -28,6 +35,7 @@ const QUICK_BILLS = [10, 20, 50, 100, 200];
 export const CobrarModal: React.FC<CobrarModalProps> = ({
   visible,
   totalCalculado,
+  breakdown,
   title = 'Cobrar Pedido',
   confirmLabel = 'Confirmar Cobro',
   onClose,
@@ -66,6 +74,31 @@ export const CobrarModal: React.FC<CobrarModalProps> = ({
               <Ionicons name="close" size={22} color={COLORS.textSecondary} />
             </TouchableOpacity>
           </View>
+
+          {breakdown &&
+            (breakdown.almuerzos > 0 ||
+              breakdown.sopasSueltas > 0 ||
+              breakdown.segundosSueltos > 0) && (
+              <View style={styles.breakdownBox}>
+                <Text style={styles.breakdownTitle}>Desglose del pedido</Text>
+                <View style={styles.breakdownRow}>
+                  <View style={styles.breakdownItem}>
+                    <Text style={styles.breakdownNum}>{breakdown.almuerzos}</Text>
+                    <Text style={styles.breakdownLabel}>Almuerzos</Text>
+                  </View>
+                  <View style={styles.breakdownItem}>
+                    <Text style={styles.breakdownNum}>{breakdown.sopasSueltas}</Text>
+                    <Text style={styles.breakdownLabel}>Sopas sueltas</Text>
+                  </View>
+                  <View style={styles.breakdownItem}>
+                    <Text style={styles.breakdownNum}>
+                      {breakdown.segundosSueltos}
+                    </Text>
+                    <Text style={styles.breakdownLabel}>Seg. sueltos</Text>
+                  </View>
+                </View>
+              </View>
+            )}
 
           <View style={styles.field}>
             <Text style={styles.label}>Precio final a cobrar (Bs) — editable para rebaja</Text>
@@ -195,6 +228,44 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: COLORS.textSecondary,
+  },
+  breakdownBox: {
+    backgroundColor: COLORS.bg,
+    borderRadius: 14,
+    padding: 12,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+  },
+  breakdownTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  breakdownRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  breakdownItem: {
+    flex: 1,
+    backgroundColor: COLORS.surface,
+    borderRadius: 10,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  breakdownNum: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: COLORS.primary,
+  },
+  breakdownLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    marginTop: 1,
   },
   field: {
     gap: 6,

@@ -6,6 +6,11 @@ import {
 
 export type TipoPlato = 'SOPA' | 'SEGUNDO';
 
+export interface PresaStock {
+  nombre: string;
+  cantidad: number;
+}
+
 @Entity('platos')
 export class PlatoOrmEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -28,4 +33,7 @@ export class PlatoOrmEntity {
 
   @Column({ name: 'precio_suelto', type: 'double precision', default: 12 })
   precioSuelto: number;
+
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  presas: PresaStock[];
 }

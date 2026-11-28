@@ -9,6 +9,7 @@ export interface PedidoItem {
   segundoId: string | null;
   segundoNombre?: string | null;
   guarnicion: Guarnicion | null;
+  presa?: string | null;
   notas: string[];
   cantidad: number;
 }
@@ -27,6 +28,7 @@ export class Pedido {
     public readonly montoPagado: number | null = null,
     public readonly cambio: number | null = null,
     public readonly pagado: boolean = false,
+    public readonly ticketNumero: string | null = null,
   ) {
     if (!items || items.length === 0) {
       throw new Error('Un pedido debe tener al menos un plato');

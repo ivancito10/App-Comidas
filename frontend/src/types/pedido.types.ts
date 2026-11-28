@@ -4,6 +4,11 @@ export type EstadoPedido = 'PENDIENTE' | 'DESPACHADO';
 export type Guarnicion = 'ARROZ' | 'FIDEO' | 'MIXTO';
 export type TipoReferencia = 'MESA' | 'CASERA';
 
+export interface PresaStock {
+  nombre: string;
+  cantidad: number;
+}
+
 export interface Referencia {
   id: string;
   nombre: string;
@@ -23,6 +28,7 @@ export interface Plato {
   agotado: boolean;
   precioAlmuerzo: number;
   precioSuelto: number;
+  presas?: PresaStock[];
 }
 
 export interface PedidoItem {
@@ -32,6 +38,7 @@ export interface PedidoItem {
   segundoId: string | null;
   segundoNombre?: string | null;
   guarnicion: Guarnicion | null;
+  presa?: string | null;
   notas: string[];
   cantidad: number;
 }
@@ -39,6 +46,7 @@ export interface PedidoItem {
 export interface Pedido {
   id: string;
   modalidad: ModalidadPedido;
+  ticketNumero?: string | null;
   referencia: string | null;
   vendedorNombre?: string | null;
   totalCalculado?: number;
@@ -53,6 +61,7 @@ export interface Pedido {
 
 export interface CreatePedidoPayload {
   modalidad: ModalidadPedido;
+  ticketNumero?: string | null;
   referencia: string | null;
   vendedorNombre?: string | null;
   totalCalculado?: number;
@@ -64,6 +73,7 @@ export interface CreatePedidoPayload {
     sopaId: string | null;
     segundoId: string | null;
     guarnicion: Guarnicion | null;
+    presa?: string | null;
     notas: string[];
     cantidad: number;
   }>;

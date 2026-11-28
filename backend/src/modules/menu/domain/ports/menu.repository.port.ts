@@ -1,4 +1,14 @@
-import { Plato, TipoPlato } from '../entities/plato.entity';
+import { Plato, PresaStock, TipoPlato } from '../entities/plato.entity';
+
+export interface UpdatePlatoInput {
+  nombre?: string;
+  tipo?: TipoPlato;
+  activoHoy?: boolean;
+  agotado?: boolean;
+  precioAlmuerzo?: number;
+  precioSuelto?: number;
+  presas?: PresaStock[];
+}
 
 export abstract class MenuRepositoryPort {
   abstract findMenuHoy(): Promise<Plato[]>;
@@ -10,7 +20,9 @@ export abstract class MenuRepositoryPort {
     activoHoy?: boolean,
     precioAlmuerzo?: number,
     precioSuelto?: number,
+    presas?: PresaStock[],
   ): Promise<Plato>;
+  abstract updatePlato(id: string, input: UpdatePlatoInput): Promise<Plato>;
   abstract updatePrecios(
     id: string,
     precioAlmuerzo?: number,

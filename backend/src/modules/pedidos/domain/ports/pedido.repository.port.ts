@@ -2,6 +2,7 @@ import { Guarnicion, ModalidadPedido, Pedido } from '../entities/pedido.entity';
 
 export interface CreatePedidoInput {
   modalidad: ModalidadPedido;
+  ticketNumero?: string | null;
   referencia: string | null;
   vendedorNombre?: string | null;
   totalCalculado?: number;
@@ -13,6 +14,7 @@ export interface CreatePedidoInput {
     sopaId: string | null;
     segundoId: string | null;
     guarnicion: Guarnicion | null;
+    presa?: string | null;
     notas: string[];
     cantidad: number;
   }>;

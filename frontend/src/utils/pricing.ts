@@ -6,7 +6,14 @@ export interface PricedLineInput {
   cantidad: number;
 }
 
-export function calculateOrderTotal(lines: PricedLineInput[]): number {
+export interface OrderBreakdown {
+  total: number;
+  almuerzos: number;
+  sopasSueltas: number;
+  segundosSueltos: number;
+}
+
+export function calculateOrderBreakdown(lines: PricedLineInput[]): OrderBreakdown {
   const sopasPrices: number[] = [];
   const segundos: Array<{ almuerzo: number; suelto: number }> = [];
 
@@ -23,19 +30,30 @@ export function calculateOrderTotal(lines: PricedLineInput[]): number {
     }
   }
 
-  // Pair sopas with segundos (prioritizing highest almuerzo savings)
   segundos.sort((a, b) => (b.almuerzo - b.suelto) - (a.almuerzo - a.suelto));
 
-  const pairedCount = Math.min(sopasPrices.length, segundos.length);
+  const almuerzos = Math.min(sopasPrices.length, segundos.length);
+  const sopasSueltas = Math.max(0, sopasPrices.length - segundos.length);
+  const segundosSueltos = Math.max(0, segundos.length - sopasPrices.length);
+
   let total = 0;
 
   for (let i = 0; i < segundos.length; i++) {
-    total += i < pairedCount ? segundos[i].almuerzo : segundos[i].suelto;
+    total += i < almuerzos ? segundos[i].almuerzo : segundos[i].suelto;
   }
 
-  for (let i = pairedCount; i < sopasPrices.length; i++) {
+  for (let i = almuerzos; i < sopasPrices.length; i++) {
     total += sopasPrices[i];
   }
 
-  return total;
+  return {
+    total,
+    almuerzos,
+    sopasSueltas,
+    segundosSueltos,
+  };
+}
+
+export function calculateOrderTotal(lines: PricedLineInput[]): number {
+  return calculateOrderBreakdown(lines).total;
 }

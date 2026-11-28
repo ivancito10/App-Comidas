@@ -29,6 +29,11 @@ export class CreatePedidoItemDto {
   guarnicion?: Guarnicion | null;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  presa?: string | null;
+
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
   notas?: string[];
@@ -42,6 +47,11 @@ export class CreatePedidoItemDto {
 export class CreatePedidoDto {
   @IsIn(['MESA', 'LLEVAR', 'FERIA'])
   modalidad: ModalidadPedido;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  ticketNumero?: string | null;
 
   @IsOptional()
   @IsString()

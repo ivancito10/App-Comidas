@@ -2,8 +2,11 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PlatoOrmEntity } from '../../../../shared/database/entities/plato.orm-entity';
-import { Plato, TipoPlato } from '../../domain/entities/plato.entity';
-import { MenuRepositoryPort } from '../../domain/ports/menu.repository.port';
+import { Plato, PresaStock, TipoPlato } from '../../domain/entities/plato.entity';
+import {
+  MenuRepositoryPort,
+  UpdatePlatoInput,
+} from '../../domain/ports/menu.repository.port';
 
 const TIPICO_MENU: Array<{
   nombre: string;
@@ -45,6 +48,7 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
       row.agotado,
       Number(row.precioAlmuerzo ?? (row.tipo === 'SOPA' ? 0 : 15)),
       Number(row.precioSuelto ?? (row.tipo === 'SOPA' ? 6 : 12)),
+      Array.isArray(row.presas) ? row.presas : [],
     );
   }
 
@@ -74,6 +78,7 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
     activoHoy = true,
     precioAlmuerzo = 15,
     precioSuelto = 12,
+    presas: PresaStock[] = [],
   ): Promise<Plato> {
     const entity = this.repo.create({
       nombre,
@@ -82,9 +87,29 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
       agotado: false,
       precioAlmuerzo,
       precioSuelto,
+      presas,
     });
     const saved = await this.repo.save(entity);
     return this.toDomain(saved);
+  }
+
+  async updatePlato(id: string, input: UpdatePlatoInput): Promise<Plato> {
+    const patch: Partial<PlatoOrmEntity> = {};
+    if (input.nombre !== undefined) patch.nombre = input.nombre;
+    if (input.tipo !== undefined) patch.tipo = input.tipo;
+    if (input.activoHoy !== undefined) patch.activoHoy = input.activoHoy;
+    if (input.agotado !== undefined) patch.agotado = input.agotado;
+    if (input.precioAlmuerzo !== undefined) {
+      patch.precioAlmuerzo = input.precioAlmuerzo;
+    }
+    if (input.precioSuelto !== undefined) patch.precioSuelto = input.precioSuelto;
+    if (input.presas !== undefined) patch.presas = input.presas;
+
+    if (Object.keys(patch).length > 0) {
+      await this.repo.update({ id }, patch);
+    }
+    const updated = await this.repo.findOneOrFail({ where: { id } });
+    return this.toDomain(updated);
   }
 
   async updatePrecios(
@@ -92,14 +117,7 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
     precioAlmuerzo?: number,
     precioSuelto?: number,
   ): Promise<Plato> {
-    const patch: Partial<PlatoOrmEntity> = {};
-    if (precioAlmuerzo !== undefined) patch.precioAlmuerzo = precioAlmuerzo;
-    if (precioSuelto !== undefined) patch.precioSuelto = precioSuelto;
-    if (Object.keys(patch).length > 0) {
-      await this.repo.update({ id }, patch);
-    }
-    const updated = await this.repo.findOneOrFail({ where: { id } });
-    return this.toDomain(updated);
+    return this.updatePlato(id, { precioAlmuerzo, precioSuelto });
   }
 
   async setAgotado(id: string, agotado: boolean): Promise<Plato> {
@@ -109,7 +127,10 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
   }
 
   async setActivoHoy(id: string, activoHoy: boolean): Promise<Plato> {
-    await this.repo.update({ id }, { activoHoy, ...(activoHoy ? { agotado: false } : {}) });
+    await this.repo.update(
+      { id },
+      { activoHoy, ...(activoHoy ? { agotado: false } : {}) },
+    );
     const updated = await this.repo.findOneOrFail({ where: { id } });
     return this.toDomain(updated);
   }
@@ -127,6 +148,7 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
           agotado: false,
           precioAlmuerzo: d.precioAlmuerzo,
           precioSuelto: d.precioSuelto,
+          presas: [],
         }),
       ),
     );
@@ -150,6 +172,7 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
             agotado: false,
             precioAlmuerzo: d.precioAlmuerzo,
             precioSuelto: d.precioSuelto,
+            presas: [],
           }),
         ),
       );

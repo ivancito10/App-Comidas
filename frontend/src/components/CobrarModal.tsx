@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -9,17 +10,15 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CARD_SHADOW, COLORS, SOFT_SHADOW } from '../theme/theme';
-
-interface OrderBreakdownProp {
-  almuerzos: number;
-  sopasSueltas: number;
-  segundosSueltos: number;
-}
+import { OrderBreakdown } from '../utils/pricing';
 
 interface CobrarModalProps {
   visible: boolean;
   totalCalculado: number;
-  breakdown?: OrderBreakdownProp;
+  breakdown?: Pick<
+    OrderBreakdown,
+    'almuerzos' | 'sopasSueltas' | 'segundosSueltos' | 'items'
+  >;
   title?: string;
   confirmLabel?: string;
   onClose: () => void;
@@ -80,7 +79,8 @@ export const CobrarModal: React.FC<CobrarModalProps> = ({
               breakdown.sopasSueltas > 0 ||
               breakdown.segundosSueltos > 0) && (
               <View style={styles.breakdownBox}>
-                <Text style={styles.breakdownTitle}>Desglose del pedido</Text>
+                <Text style={styles.breakdownTitle}>Detalle del pedido</Text>
+
                 <View style={styles.breakdownRow}>
                   <View style={styles.breakdownItem}>
                     <Text style={styles.breakdownNum}>{breakdown.almuerzos}</Text>
@@ -97,11 +97,35 @@ export const CobrarModal: React.FC<CobrarModalProps> = ({
                     <Text style={styles.breakdownLabel}>Seg. sueltos</Text>
                   </View>
                 </View>
+
+                {breakdown.items && breakdown.items.length > 0 && (
+                  <ScrollView
+                    style={styles.linesScroll}
+                    nestedScrollEnabled
+                    showsVerticalScrollIndicator={false}
+                  >
+                    {breakdown.items.map((line, idx) => (
+                      <View key={`${line.descripcion}-${idx}`} style={styles.lineRow}>
+                        <Text style={styles.lineDesc} numberOfLines={2}>
+                          {line.cantidad}x {line.descripcion}
+                        </Text>
+                        <Text style={styles.linePrice}>{line.subtotal} Bs</Text>
+                      </View>
+                    ))}
+                  </ScrollView>
+                )}
+
+                <View style={styles.calcTotalRow}>
+                  <Text style={styles.calcTotalLabel}>Total calculado</Text>
+                  <Text style={styles.calcTotalVal}>{totalCalculado} Bs</Text>
+                </View>
               </View>
             )}
 
           <View style={styles.field}>
-            <Text style={styles.label}>Precio final a cobrar (Bs) — editable para rebaja</Text>
+            <Text style={styles.label}>
+              Precio final a cobrar (Bs) — editable para rebaja
+            </Text>
             <TextInput
               style={styles.input}
               value={precioFinalInput}
@@ -203,7 +227,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderRadius: 24,
     padding: 20,
-    gap: 14,
+    gap: 12,
     ...CARD_SHADOW,
   },
   header: {
@@ -253,19 +277,56 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.surface,
     borderRadius: 10,
-    paddingVertical: 8,
+    paddingVertical: 6,
     alignItems: 'center',
   },
   breakdownNum: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '900',
     color: COLORS.primary,
   },
   breakdownLabel: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
     color: COLORS.textSecondary,
-    marginTop: 1,
+  },
+  linesScroll: {
+    maxHeight: 120,
+  },
+  lineRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 3,
+  },
+  lineDesc: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.text,
+  },
+  linePrice: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  calcTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  calcTotalLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+  },
+  calcTotalVal: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: COLORS.primary,
   },
   field: {
     gap: 6,
@@ -281,7 +342,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 10,
     fontSize: 18,
     fontWeight: '800',
     color: COLORS.text,
@@ -306,7 +367,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 14,
+    padding: 12,
     borderRadius: 16,
   },
   cambioLabel: {

@@ -11,8 +11,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiClient } from '../../../core/api/axios.client';
-import { Pedido } from '../../../types/pedido.types';
+import { Pedido, Plato } from '../../../types/pedido.types';
 import { CobrarModal } from '../../../components/CobrarModal';
+import {
+  calculatePedidoBreakdown,
+  OrderBreakdown,
+} from '../../../utils/pricing';
 import { CARD_SHADOW, COLORS } from '../../../theme/theme';
 
 type CajaFilter =
@@ -23,8 +27,12 @@ type CajaFilter =
 
 export const CajaScreen: React.FC = () => {
   const [pedidosHoy, setPedidosHoy] = useState<Pedido[]>([]);
+  const [catalogo, setCatalogo] = useState<Plato[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedPedido, setSelectedPedido] = useState<Pedido | null>(null);
+  const [selectedPedido, setSelectedPedido] = useState<{
+    pedido: Pedido;
+    breakdown: OrderBreakdown;
+  } | null>(null);
   const [filter, setFilter] = useState<CajaFilter>({ kind: 'TODOS' });
   const { width } = useWindowDimensions();
   const isWide = width >= 1200;
@@ -33,8 +41,14 @@ export const CajaScreen: React.FC = () => {
   const fetchHoy = useCallback(async () => {
     setLoading(true);
     try {
-      const { data } = await apiClient.get<Pedido[]>('/pedidos/hoy');
-      setPedidosHoy(data);
+      const [pedidosRes, menuRes] = await Promise.all([
+        apiClient.get<Pedido[]>('/pedidos/hoy'),
+        apiClient.get<Plato[]>('/menu/catalogo').catch(() => ({ data: [] as Plato[] })),
+      ]);
+      setPedidosHoy(pedidosRes.data);
+      if (Array.isArray(menuRes.data) && menuRes.data.length > 0) {
+        setCatalogo(menuRes.data);
+      }
     } catch {
       Alert.alert('Error', 'No se pudo cargar el resumen de caja.');
     } finally {
@@ -63,6 +77,15 @@ export const CajaScreen: React.FC = () => {
     });
   }, [pedidosHoy, filter]);
 
+  const pedidoRows = useMemo(() => {
+    return filteredPedidos.map((p) => {
+      const breakdown = calculatePedidoBreakdown(p, catalogo);
+      const savedMonto = Number(p.totalFinal ?? p.totalCalculado ?? 0);
+      const monto = savedMonto > 0 ? savedMonto : breakdown.total;
+      return { pedido: p, breakdown, monto };
+    });
+  }, [filteredPedidos, catalogo]);
+
   const stats = useMemo(() => {
     let totalVendido = 0;
     let totalCobrado = 0;
@@ -70,8 +93,7 @@ export const CajaScreen: React.FC = () => {
     let totalPlatos = 0;
     const platosMap: Record<string, number> = {};
 
-    for (const p of filteredPedidos) {
-      const monto = Number(p.totalFinal ?? p.totalCalculado ?? 0);
+    for (const { pedido: p, monto } of pedidoRows) {
       totalVendido += monto;
       if (p.pagado) totalCobrado += monto;
       else totalPorCobrar += monto;
@@ -97,7 +119,7 @@ export const CajaScreen: React.FC = () => {
       totalPlatos,
       platosList,
     };
-  }, [filteredPedidos]);
+  }, [pedidoRows]);
 
   const handleConfirmCobro = async (payment: {
     totalFinal: number;
@@ -107,7 +129,7 @@ export const CajaScreen: React.FC = () => {
     if (!selectedPedido) return;
     try {
       const { data } = await apiClient.patch<Pedido>(
-        `/pedidos/${selectedPedido.id}/cobrar`,
+        `/pedidos/${selectedPedido.pedido.id}/cobrar`,
         payment,
       );
       setPedidosHoy((prev) => prev.map((p) => (p.id === data.id ? data : p)));
@@ -294,20 +316,18 @@ export const CajaScreen: React.FC = () => {
       </Text>
 
       <View style={isTablet ? styles.ordersGrid : styles.ordersList}>
-        {filteredPedidos.map((p) => {
-          const monto = Number(p.totalFinal ?? p.totalCalculado ?? 0);
-          return (
-            <View
-              key={p.id}
-              style={[
-                styles.orderCard,
-                isWide
-                  ? styles.orderCardWide
-                  : isTablet
-                    ? styles.orderCardTablet
-                    : undefined,
-              ]}
-            >
+        {pedidoRows.map(({ pedido: p, breakdown, monto }) => (
+          <View
+            key={p.id}
+            style={[
+              styles.orderCard,
+              isWide
+                ? styles.orderCardWide
+                : isTablet
+                  ? styles.orderCardTablet
+                  : undefined,
+            ]}
+          >
             <View style={styles.orderTop}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.orderRef}>
@@ -349,6 +369,20 @@ export const CajaScreen: React.FC = () => {
               </View>
             </View>
 
+            {/* Desglose compacto */}
+            {breakdown.items.length > 0 && (
+              <View style={styles.orderBreakdown}>
+                {breakdown.items.map((line, idx) => (
+                  <View key={`${line.descripcion}-${idx}`} style={styles.orderLineRow}>
+                    <Text style={styles.orderLineText} numberOfLines={1}>
+                      {line.cantidad}x {line.descripcion}
+                    </Text>
+                    <Text style={styles.orderLinePrice}>{line.subtotal} Bs</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
             {p.pagado && p.cambio !== null && p.cambio !== undefined ? (
               <Text style={styles.cambioInfo}>
                 Pagó con {p.montoPagado} Bs • Cambio: {p.cambio} Bs
@@ -358,23 +392,29 @@ export const CajaScreen: React.FC = () => {
             {!p.pagado && (
               <TouchableOpacity
                 style={styles.cobrarBtn}
-                onPress={() => setSelectedPedido(p)}
+                onPress={() => setSelectedPedido({ pedido: p, breakdown })}
               >
                 <Ionicons name="cash-outline" size={16} color="#FFFFFF" />
                 <Text style={styles.cobrarBtnText}>Cobrar ahora</Text>
               </TouchableOpacity>
             )}
           </View>
-        );
-      })}
+        ))}
       </View>
 
       <CobrarModal
         visible={Boolean(selectedPedido)}
-        totalCalculado={Number(
-          selectedPedido?.totalFinal ?? selectedPedido?.totalCalculado ?? 0,
-        )}
-        title={`Cobrar ${selectedPedido?.referencia || 'Pedido'}`}
+        totalCalculado={
+          selectedPedido
+            ? Number(
+                selectedPedido.pedido.totalFinal ??
+                  selectedPedido.pedido.totalCalculado ??
+                  0,
+              ) || selectedPedido.breakdown.total
+            : 0
+        }
+        breakdown={selectedPedido?.breakdown}
+        title={`Cobrar ${selectedPedido?.pedido.ticketNumero || selectedPedido?.pedido.referencia || 'Pedido'}`}
         onClose={() => setSelectedPedido(null)}
         onConfirm={handleConfirmCobro}
       />
@@ -576,6 +616,29 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 11,
     fontWeight: '800',
+  },
+  orderBreakdown: {
+    backgroundColor: COLORS.bg,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    gap: 3,
+  },
+  orderLineRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  orderLineText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  orderLinePrice: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.text,
   },
   cambioInfo: {
     fontSize: 12,

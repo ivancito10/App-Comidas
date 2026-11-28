@@ -152,8 +152,7 @@ export const AppNavigator: React.FC = () => {
             : 'MENÚ DEL DÍA';
 
   return (
-    <View style={styles.webOuter}>
-      <SafeAreaView style={styles.screenRoot} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screenRoot} edges={['top', 'bottom']}>
       {/* Header unificado con hamburguesa a la izquierda en TODAS las pantallas */}
       <View style={styles.navBar}>
         <TouchableOpacity
@@ -494,28 +493,14 @@ export const AppNavigator: React.FC = () => {
         </View>
       </Modal>
     </SafeAreaView>
-    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  webOuter: {
-    flex: 1,
-    backgroundColor: Platform.OS === 'web' ? '#ECE8E1' : '#FAF8F5',
-    alignItems: Platform.OS === 'web' ? 'center' : 'stretch',
-  },
   screenRoot: {
     flex: 1,
     width: '100%',
-    maxWidth: Platform.OS === 'web' ? 1120 : undefined,
     backgroundColor: '#FAF8F5',
-    ...(Platform.OS === 'web'
-      ? {
-          borderLeftWidth: 1,
-          borderRightWidth: 1,
-          borderColor: '#E4E4E7',
-        }
-      : {}),
   },
   screenBody: {
     flex: 1,

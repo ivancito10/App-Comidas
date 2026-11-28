@@ -32,10 +32,12 @@ export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
   onDecrementSegundo,
 }) => {
   const { width } = useWindowDimensions();
-  const isTablet = width >= 768;
-  const tabletCardStyle = isTablet
-    ? { minWidth: '31%' as const, flexBasis: '31%' as const }
-    : undefined;
+  const tabletCardStyle =
+    width >= 1200
+      ? { minWidth: '23.5%' as const, flexBasis: '23.5%' as const }
+      : width >= 768
+        ? { minWidth: '31%' as const, flexBasis: '31%' as const }
+        : undefined;
 
   return (
     <View style={styles.container}>

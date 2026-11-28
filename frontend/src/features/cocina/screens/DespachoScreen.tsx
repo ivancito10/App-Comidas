@@ -45,7 +45,7 @@ export const DespachoScreen: React.FC = () => {
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>({ kind: 'TODOS' });
   const [dishFilter, setDishFilter] = useState<DishFilter>('TODOS');
   const { width } = useWindowDimensions();
-  const numColumns = width >= 768 ? 2 : 1;
+  const numColumns = width >= 1200 ? 3 : width >= 768 ? 2 : 1;
 
   const vendedoresFeria = useMemo(() => {
     const names = new Set<string>();

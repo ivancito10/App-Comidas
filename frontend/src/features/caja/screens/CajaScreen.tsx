@@ -27,6 +27,7 @@ export const CajaScreen: React.FC = () => {
   const [selectedPedido, setSelectedPedido] = useState<Pedido | null>(null);
   const [filter, setFilter] = useState<CajaFilter>({ kind: 'TODOS' });
   const { width } = useWindowDimensions();
+  const isWide = width >= 1200;
   const isTablet = width >= 768;
 
   const fetchHoy = useCallback(async () => {
@@ -297,7 +298,14 @@ export const CajaScreen: React.FC = () => {
           return (
             <View
               key={p.id}
-              style={[styles.orderCard, isTablet && styles.orderCardTablet]}
+              style={[
+                styles.orderCard,
+                isWide
+                  ? styles.orderCardWide
+                  : isTablet
+                    ? styles.orderCardTablet
+                    : undefined,
+              ]}
             >
             <View style={styles.orderTop}>
               <View style={{ flex: 1 }}>
@@ -527,6 +535,9 @@ const styles = StyleSheet.create({
   },
   orderCardTablet: {
     width: '49%',
+  },
+  orderCardWide: {
+    width: '32.4%',
   },
   orderTop: {
     flexDirection: 'row',

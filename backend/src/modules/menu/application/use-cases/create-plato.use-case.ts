@@ -21,6 +21,8 @@ export class CreatePlatoUseCase {
       dto.activoHoy ?? true,
       dto.precioAlmuerzo ?? defaultAlmuerzo,
       dto.precioSuelto ?? defaultSuelto,
+      dto.presas ?? [],
+      dto.cantidadDisponible ?? null,
     );
     const menuHoy = await this.menuRepo.findMenuHoy();
     this.menuNotifier.notifyMenuActualizado(menuHoy);

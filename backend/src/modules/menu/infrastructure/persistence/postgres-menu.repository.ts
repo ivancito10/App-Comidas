@@ -49,6 +49,9 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
       Number(row.precioAlmuerzo ?? (row.tipo === 'SOPA' ? 0 : 15)),
       Number(row.precioSuelto ?? (row.tipo === 'SOPA' ? 6 : 12)),
       Array.isArray(row.presas) ? row.presas : [],
+      row.cantidadDisponible !== null && row.cantidadDisponible !== undefined
+        ? Number(row.cantidadDisponible)
+        : null,
     );
   }
 
@@ -79,15 +82,17 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
     precioAlmuerzo = 15,
     precioSuelto = 12,
     presas: PresaStock[] = [],
+    cantidadDisponible: number | null = null,
   ): Promise<Plato> {
     const entity = this.repo.create({
       nombre,
       tipo,
       activoHoy,
-      agotado: false,
+      agotado: cantidadDisponible === 0,
       precioAlmuerzo,
       precioSuelto,
       presas,
+      cantidadDisponible,
     });
     const saved = await this.repo.save(entity);
     return this.toDomain(saved);
@@ -104,6 +109,9 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
     }
     if (input.precioSuelto !== undefined) patch.precioSuelto = input.precioSuelto;
     if (input.presas !== undefined) patch.presas = input.presas;
+    if (input.cantidadDisponible !== undefined) {
+      patch.cantidadDisponible = input.cantidadDisponible;
+    }
 
     if (Object.keys(patch).length > 0) {
       await this.repo.update({ id }, patch);

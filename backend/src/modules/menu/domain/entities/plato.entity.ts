@@ -15,9 +15,14 @@ export class Plato {
     public readonly precioAlmuerzo: number = 15,
     public readonly precioSuelto: number = 12,
     public readonly presas: PresaStock[] = [],
+    public readonly cantidadDisponible: number | null = null,
   ) {}
 
   isDisponibleParaVenta(): boolean {
-    return this.activoHoy && !this.agotado;
+    if (!this.activoHoy || this.agotado) return false;
+    if (this.cantidadDisponible !== null && this.cantidadDisponible <= 0) {
+      return false;
+    }
+    return true;
   }
 }

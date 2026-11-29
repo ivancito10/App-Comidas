@@ -85,9 +85,9 @@ export function useCrearPedido() {
     }
   };
 
-  const sopasDisponibles = menuHoy.filter((p) => p.tipo === 'SOPA' && p.activoHoy && !p.agotado);
+  const sopasDisponibles = menuHoy.filter((p) => p.tipo === 'SOPA' && p.activoHoy);
   const segundosDisponibles = menuHoy.filter(
-    (p) => p.tipo === 'SEGUNDO' && p.activoHoy && !p.agotado,
+    (p) => p.tipo === 'SEGUNDO' && p.activoHoy,
   );
 
   return {

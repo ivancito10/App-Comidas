@@ -21,6 +21,18 @@ interface PlatoSelectorGridProps {
   onDecrementSegundo: (platoId: string) => void;
 }
 
+function isOutOfStock(plato: Plato): boolean {
+  if (plato.agotado) return true;
+  if (
+    plato.cantidadDisponible !== null &&
+    plato.cantidadDisponible !== undefined &&
+    plato.cantidadDisponible <= 0
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
   sopas,
   segundos,
@@ -45,7 +57,7 @@ export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>1. Sopas</Text>
         <View style={styles.countPill}>
-          <Text style={styles.countPillText}>{sopas.length} disp.</Text>
+          <Text style={styles.countPillText}>{sopas.length} en menú</Text>
         </View>
       </View>
 
@@ -53,13 +65,20 @@ export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
         {sopas.map((sopa) => {
           const qty = sopaCounts[sopa.id] ?? 0;
           const active = qty > 0;
+          const agotado = isOutOfStock(sopa);
+          const hasLimit =
+            sopa.cantidadDisponible !== null &&
+            sopa.cantidadDisponible !== undefined;
+
           return (
             <TouchableOpacity
               key={sopa.id}
+              disabled={agotado}
               style={[
                 styles.dishCard,
                 tabletCardStyle,
                 active && styles.dishCardActive,
+                agotado && styles.dishCardDisabled,
               ]}
               onPress={() => onIncrementSopa(sopa)}
               activeOpacity={0.8}
@@ -68,17 +87,33 @@ export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
                 <View
                   style={[
                     styles.dishIconBadge,
-                    { backgroundColor: active ? COLORS.primary : COLORS.warningSoft },
+                    {
+                      backgroundColor: agotado
+                        ? COLORS.surfaceMuted
+                        : active
+                          ? COLORS.primary
+                          : COLORS.warningSoft,
+                    },
                   ]}
                 >
                   <Ionicons
                     name="cafe-outline"
                     size={18}
-                    color={active ? '#FFFFFF' : COLORS.warning}
+                    color={
+                      agotado
+                        ? COLORS.textMuted
+                        : active
+                          ? '#FFFFFF'
+                          : COLORS.warning
+                    }
                   />
                 </View>
 
-                {active ? (
+                {agotado ? (
+                  <View style={styles.agotadoBadge}>
+                    <Text style={styles.agotadoBadgeText}>AGOTADO</Text>
+                  </View>
+                ) : active ? (
                   <View style={styles.qtyBadge}>
                     <Text style={styles.qtyBadgeText}>{qty}</Text>
                   </View>
@@ -88,14 +123,25 @@ export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
               </View>
 
               <Text
-                style={[styles.dishName, active && styles.dishNameActive]}
+                style={[
+                  styles.dishName,
+                  active && styles.dishNameActive,
+                  agotado && styles.dishNameDisabled,
+                ]}
                 numberOfLines={2}
               >
                 {sopa.nombre}
               </Text>
-              <Text style={styles.dishPrice}>{sopa.precioSuelto ?? 6} Bs suelta</Text>
+              <View style={styles.metaRow}>
+                <Text style={styles.dishPrice}>{sopa.precioSuelto ?? 6} Bs</Text>
+                {hasLimit && !agotado && (
+                  <Text style={styles.stockText}>
+                    {sopa.cantidadDisponible} disp.
+                  </Text>
+                )}
+              </View>
 
-              {active && (
+              {active && !agotado && (
                 <View style={styles.inlineStepper}>
                   <TouchableOpacity
                     style={styles.stepBtn}
@@ -128,7 +174,7 @@ export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
       <View style={[styles.sectionHeader, { marginTop: 8 }]}>
         <Text style={styles.sectionTitle}>2. Segundos</Text>
         <View style={styles.countPill}>
-          <Text style={styles.countPillText}>{segundos.length} disp.</Text>
+          <Text style={styles.countPillText}>{segundos.length} en menú</Text>
         </View>
       </View>
 
@@ -136,13 +182,20 @@ export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
         {segundos.map((seg) => {
           const qty = segundoCounts[seg.id] ?? 0;
           const active = qty > 0;
+          const agotado = isOutOfStock(seg);
+          const hasLimit =
+            seg.cantidadDisponible !== null &&
+            seg.cantidadDisponible !== undefined;
+
           return (
             <TouchableOpacity
               key={seg.id}
+              disabled={agotado}
               style={[
                 styles.dishCard,
                 tabletCardStyle,
                 active && styles.dishCardActive,
+                agotado && styles.dishCardDisabled,
               ]}
               onPress={() => onIncrementSegundo(seg)}
               activeOpacity={0.8}
@@ -151,17 +204,33 @@ export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
                 <View
                   style={[
                     styles.dishIconBadge,
-                    { backgroundColor: active ? COLORS.primary : COLORS.primarySoft },
+                    {
+                      backgroundColor: agotado
+                        ? COLORS.surfaceMuted
+                        : active
+                          ? COLORS.primary
+                          : COLORS.primarySoft,
+                    },
                   ]}
                 >
                   <Ionicons
                     name="restaurant-outline"
                     size={18}
-                    color={active ? '#FFFFFF' : COLORS.primary}
+                    color={
+                      agotado
+                        ? COLORS.textMuted
+                        : active
+                          ? '#FFFFFF'
+                          : COLORS.primary
+                    }
                   />
                 </View>
 
-                {active ? (
+                {agotado ? (
+                  <View style={styles.agotadoBadge}>
+                    <Text style={styles.agotadoBadgeText}>AGOTADO</Text>
+                  </View>
+                ) : active ? (
                   <View style={styles.qtyBadge}>
                     <Text style={styles.qtyBadgeText}>{qty}</Text>
                   </View>
@@ -171,16 +240,27 @@ export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
               </View>
 
               <Text
-                style={[styles.dishName, active && styles.dishNameActive]}
+                style={[
+                  styles.dishName,
+                  active && styles.dishNameActive,
+                  agotado && styles.dishNameDisabled,
+                ]}
                 numberOfLines={2}
               >
                 {seg.nombre}
               </Text>
-              <Text style={styles.dishPrice}>
-                {seg.precioAlmuerzo ?? 15} Bs c/sopa • {seg.precioSuelto ?? 12} Bs suelto
-              </Text>
+              <View style={styles.metaRow}>
+                <Text style={styles.dishPrice}>
+                  {seg.precioAlmuerzo ?? 15}/{seg.precioSuelto ?? 12} Bs
+                </Text>
+                {hasLimit && !agotado && (
+                  <Text style={styles.stockText}>
+                    {seg.cantidadDisponible} disp.
+                  </Text>
+                )}
+              </View>
 
-              {active && (
+              {active && !agotado && (
                 <View style={styles.inlineStepper}>
                   <TouchableOpacity
                     style={styles.stepBtn}
@@ -258,6 +338,11 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primarySoft,
     borderColor: COLORS.primary,
   },
+  dishCardDisabled: {
+    backgroundColor: COLORS.surfaceMuted,
+    borderColor: COLORS.border,
+    opacity: 0.65,
+  },
   dishTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -284,6 +369,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '900',
   },
+  agotadoBadge: {
+    backgroundColor: COLORS.dangerSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  agotadoBadgeText: {
+    color: COLORS.danger,
+    fontSize: 10,
+    fontWeight: '900',
+  },
   dishName: {
     fontSize: 14,
     fontWeight: '700',
@@ -293,10 +389,25 @@ const styles = StyleSheet.create({
     color: COLORS.primaryDark,
     fontWeight: '800',
   },
+  dishNameDisabled: {
+    color: COLORS.textMuted,
+    textDecorationLine: 'line-through',
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
+  },
   dishPrice: {
     fontSize: 11,
     fontWeight: '700',
     color: COLORS.textSecondary,
+  },
+  stockText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.warning,
   },
   inlineStepper: {
     flexDirection: 'row',

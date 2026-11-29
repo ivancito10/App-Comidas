@@ -29,6 +29,7 @@ export interface Plato {
   precioAlmuerzo: number;
   precioSuelto: number;
   presas?: PresaStock[];
+  cantidadDisponible?: number | null;
 }
 
 export interface PedidoItem {

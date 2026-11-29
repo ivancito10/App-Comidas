@@ -69,6 +69,35 @@ export const PlatoSwitchItem: React.FC<PlatoSwitchItemProps> = ({
               <Ionicons name="create-outline" size={12} color={COLORS.info} />
               <Text style={styles.editPillText}>Editar</Text>
             </TouchableOpacity>
+            {plato.cantidadDisponible !== null &&
+              plato.cantidadDisponible !== undefined && (
+                <TouchableOpacity
+                  style={[
+                    styles.stockBadge,
+                    {
+                      backgroundColor:
+                        plato.cantidadDisponible <= 0
+                          ? COLORS.dangerSoft
+                          : COLORS.warningSoft,
+                    },
+                  ]}
+                  onPress={() => onEdit(plato)}
+                >
+                  <Text
+                    style={[
+                      styles.stockBadgeText,
+                      {
+                        color:
+                          plato.cantidadDisponible <= 0
+                            ? COLORS.danger
+                            : COLORS.warning,
+                      },
+                    ]}
+                  >
+                    Quedan: {plato.cantidadDisponible}
+                  </Text>
+                </TouchableOpacity>
+              )}
           </View>
           {presas.length > 0 && (
             <Text style={styles.presasText} numberOfLines={2}>
@@ -189,6 +218,15 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
     color: COLORS.info,
+  },
+  stockBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  stockBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
   },
   presasText: {
     fontSize: 11,

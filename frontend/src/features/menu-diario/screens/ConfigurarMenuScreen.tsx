@@ -28,6 +28,7 @@ export const ConfigurarMenuScreen: React.FC = () => {
   const [nuevoTipo, setNuevoTipo] = useState<TipoPlato>('SEGUNDO');
   const [precioAlmuerzo, setPrecioAlmuerzo] = useState('15');
   const [precioSuelto, setPrecioSuelto] = useState('12');
+  const [nuevaCantidad, setNuevaCantidad] = useState('');
 
   // Modal edición completa
   const [editingPlato, setEditingPlato] = useState<Plato | null>(null);
@@ -35,6 +36,7 @@ export const ConfigurarMenuScreen: React.FC = () => {
   const [editTipo, setEditTipo] = useState<TipoPlato>('SEGUNDO');
   const [editPrecioAlmuerzo, setEditPrecioAlmuerzo] = useState('15');
   const [editPrecioSuelto, setEditPrecioSuelto] = useState('12');
+  const [editCantidad, setEditCantidad] = useState('');
   const [editPresas, setEditPresas] = useState<PresaStock[]>([]);
   const [newPresaNombre, setNewPresaNombre] = useState('');
   const [newPresaCantidad, setNewPresaCantidad] = useState('10');
@@ -95,6 +97,11 @@ export const ConfigurarMenuScreen: React.FC = () => {
     setEditPrecioSuelto(
       String(plato.precioSuelto ?? (plato.tipo === 'SOPA' ? 6 : 12)),
     );
+    setEditCantidad(
+      plato.cantidadDisponible !== null && plato.cantidadDisponible !== undefined
+        ? String(plato.cantidadDisponible)
+        : '',
+    );
     setEditPresas(plato.presas ? plato.presas.map((p) => ({ ...p })) : []);
     setNewPresaNombre('');
     setNewPresaCantidad('10');
@@ -139,6 +146,11 @@ export const ConfigurarMenuScreen: React.FC = () => {
     }
 
     try {
+      const parsedQty =
+        editCantidad.trim() === ''
+          ? null
+          : Math.max(0, Math.floor(Number(editCantidad) || 0));
+
       const { data } = await apiClient.patch<Plato>(
         `/menu/${editingPlato.id}`,
         {
@@ -146,6 +158,7 @@ export const ConfigurarMenuScreen: React.FC = () => {
           tipo: editTipo,
           precioAlmuerzo: editTipo === 'SOPA' ? 0 : Number(editPrecioAlmuerzo) || 0,
           precioSuelto: Number(editPrecioSuelto) || 0,
+          cantidadDisponible: parsedQty,
           presas: editTipo === 'SEGUNDO' ? editPresas : [],
         },
       );
@@ -160,15 +173,22 @@ export const ConfigurarMenuScreen: React.FC = () => {
     const nombre = nuevoNombre.trim();
     if (!nombre) return;
     try {
+      const parsedQty =
+        nuevaCantidad.trim() === ''
+          ? null
+          : Math.max(0, Math.floor(Number(nuevaCantidad) || 0));
+
       const { data } = await apiClient.post<Plato>('/menu/platos', {
         nombre,
         tipo: nuevoTipo,
         activoHoy: true,
         precioAlmuerzo: nuevoTipo === 'SOPA' ? 0 : Number(precioAlmuerzo) || 15,
         precioSuelto: Number(precioSuelto) || (nuevoTipo === 'SOPA' ? 6 : 12),
+        cantidadDisponible: parsedQty,
       });
       setCatalogo((prev) => [...prev, data]);
       setNuevoNombre('');
+      setNuevaCantidad('');
     } catch {
       Alert.alert('Error', 'No se pudo agregar el plato.');
     }
@@ -260,6 +280,17 @@ export const ConfigurarMenuScreen: React.FC = () => {
               onChangeText={setPrecioSuelto}
               keyboardType="numeric"
               placeholder={nuevoTipo === 'SOPA' ? '6' : '12'}
+            />
+          </View>
+          <View style={styles.priceField}>
+            <Text style={styles.priceLabel}>Stock (vacío = ∞)</Text>
+            <TextInput
+              style={styles.priceInput}
+              value={nuevaCantidad}
+              onChangeText={setNuevaCantidad}
+              keyboardType="numeric"
+              placeholder="Ilimitado"
+              placeholderTextColor={COLORS.textMuted}
             />
           </View>
         </View>
@@ -363,6 +394,18 @@ export const ConfigurarMenuScreen: React.FC = () => {
                   />
                 </View>
               </View>
+
+              <Text style={styles.priceLabel}>
+                Cantidad disponible (vacío = ilimitado)
+              </Text>
+              <TextInput
+                style={styles.modalInput}
+                value={editCantidad}
+                onChangeText={setEditCantidad}
+                keyboardType="numeric"
+                placeholder="Ilimitado"
+                placeholderTextColor={COLORS.textMuted}
+              />
 
               {editTipo === 'SEGUNDO' && (
                 <View style={styles.presasSection}>

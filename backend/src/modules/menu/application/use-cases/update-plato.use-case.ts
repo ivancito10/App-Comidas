@@ -36,6 +36,18 @@ export class UpdatePlatoUseCase {
             })),
           }
         : {}),
+      ...(dto.cantidadDisponible !== undefined
+        ? {
+            cantidadDisponible:
+              dto.cantidadDisponible === null
+                ? null
+                : Math.max(0, Math.floor(dto.cantidadDisponible)),
+            ...(dto.agotado === undefined &&
+            (dto.cantidadDisponible === null || dto.cantidadDisponible > 0)
+              ? { agotado: false }
+              : {}),
+          }
+        : {}),
     });
 
     const menuHoy = await this.menuRepo.findMenuHoy();

@@ -101,6 +101,22 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
   }, [lines]);
 
   const incrementPlato = (plato: Plato, tipo: 'SOPA' | 'SEGUNDO') => {
+    const currentTotalForPlato = lines
+      .filter((l) => l.tipo === tipo && l.platoId === plato.id)
+      .reduce((acc, l) => acc + l.cantidad, 0);
+
+    if (
+      plato.cantidadDisponible !== null &&
+      plato.cantidadDisponible !== undefined &&
+      currentTotalForPlato >= plato.cantidadDisponible
+    ) {
+      Alert.alert(
+        'Stock máximo alcanzado',
+        `Solo quedan ${plato.cantidadDisponible} unidad(es) de ${plato.nombre}.`,
+      );
+      return;
+    }
+
     setLines((prev) => {
       const existingIdx = prev.findIndex(
         (l) => l.tipo === tipo && l.platoId === plato.id,

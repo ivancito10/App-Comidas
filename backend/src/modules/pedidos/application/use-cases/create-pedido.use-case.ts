@@ -97,7 +97,7 @@ export class CreatePedidoUseCase {
 
     this.notifier.notifyNuevoPedido(pedido);
 
-    if (hasPresas && this.menuRepo && this.menuNotifier) {
+    if (this.menuRepo && this.menuNotifier) {
       const menuHoy = await this.menuRepo.findMenuHoy();
       this.menuNotifier.notifyMenuActualizado(menuHoy);
     }

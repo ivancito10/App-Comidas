@@ -53,6 +53,11 @@ export class CreatePlatoDto {
   @ValidateNested({ each: true })
   @Type(() => PresaDto)
   presas?: PresaDto[];
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  cantidadDisponible?: number | null;
 }
 
 export class UpdatePlatoDto {
@@ -89,6 +94,11 @@ export class UpdatePlatoDto {
   @ValidateNested({ each: true })
   @Type(() => PresaDto)
   presas?: PresaDto[];
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  cantidadDisponible?: number | null;
 }
 
 export class ToggleActivoDto {

@@ -74,31 +74,88 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
       });
       const savedPedido = await queryRunner.manager.save(pedidoEntity);
 
-      // Descontar stock de presas dentro de la misma transacción
+      // Descontar stock finito (presas y cantidadDisponible) dentro de la misma transacción
       for (const item of input.items) {
-        if (item.segundoId && item.presa) {
+        if (item.sopaId) {
+          const sopa = await queryRunner.manager.findOne(PlatoOrmEntity, {
+            where: { id: item.sopaId },
+          });
+          if (
+            sopa &&
+            sopa.cantidadDisponible !== null &&
+            sopa.cantidadDisponible !== undefined
+          ) {
+            if (sopa.cantidadDisponible < item.cantidad) {
+              throw new BadRequestException(
+                `Stock insuficiente de ${sopa.nombre} (quedan ${sopa.cantidadDisponible})`,
+              );
+            }
+            const nextQty = sopa.cantidadDisponible - item.cantidad;
+            await queryRunner.manager.update(
+              PlatoOrmEntity,
+              { id: sopa.id },
+              {
+                cantidadDisponible: nextQty,
+                ...(nextQty === 0 ? { agotado: true } : {}),
+              },
+            );
+          }
+        }
+
+        if (item.segundoId) {
           const plato = await queryRunner.manager.findOne(PlatoOrmEntity, {
             where: { id: item.segundoId },
           });
-          if (plato && Array.isArray(plato.presas) && plato.presas.length > 0) {
-            const idx = plato.presas.findIndex(
-              (p) => p.nombre.trim().toLowerCase() === item.presa!.trim().toLowerCase(),
-            );
-            if (idx >= 0) {
-              if (plato.presas[idx].cantidad < item.cantidad) {
-                throw new BadRequestException(
-                  `Stock insuficiente de ${plato.presas[idx].nombre} en ${plato.nombre}`,
+          if (plato) {
+            let handledByPresas = false;
+            if (
+              item.presa &&
+              Array.isArray(plato.presas) &&
+              plato.presas.length > 0
+            ) {
+              const idx = plato.presas.findIndex(
+                (p) =>
+                  p.nombre.trim().toLowerCase() ===
+                  item.presa!.trim().toLowerCase(),
+              );
+              if (idx >= 0) {
+                handledByPresas = true;
+                if (plato.presas[idx].cantidad < item.cantidad) {
+                  throw new BadRequestException(
+                    `Stock insuficiente de ${plato.presas[idx].nombre} en ${plato.nombre}`,
+                  );
+                }
+                const nextPresas = [...plato.presas];
+                nextPresas[idx] = {
+                  ...nextPresas[idx],
+                  cantidad: nextPresas[idx].cantidad - item.cantidad,
+                };
+                await queryRunner.manager.update(
+                  PlatoOrmEntity,
+                  { id: plato.id },
+                  { presas: nextPresas },
                 );
               }
-              const nextPresas = [...plato.presas];
-              nextPresas[idx] = {
-                ...nextPresas[idx],
-                cantidad: nextPresas[idx].cantidad - item.cantidad,
-              };
+            }
+
+            if (
+              !handledByPresas &&
+              plato.cantidadDisponible !== null &&
+              plato.cantidadDisponible !== undefined
+            ) {
+              if (plato.cantidadDisponible < item.cantidad) {
+                throw new BadRequestException(
+                  `Stock insuficiente de ${plato.nombre} (quedan ${plato.cantidadDisponible})`,
+                );
+              }
+              const nextQty = plato.cantidadDisponible - item.cantidad;
               await queryRunner.manager.update(
                 PlatoOrmEntity,
                 { id: plato.id },
-                { presas: nextPresas },
+                {
+                  cantidadDisponible: nextQty,
+                  ...(nextQty === 0 ? { agotado: true } : {}),
+                },
               );
             }
           }

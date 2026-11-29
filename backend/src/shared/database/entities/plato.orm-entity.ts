@@ -36,4 +36,7 @@ export class PlatoOrmEntity {
 
   @Column({ type: 'jsonb', default: () => "'[]'" })
   presas: PresaStock[];
+
+  @Column({ name: 'cantidad_disponible', type: 'int', nullable: true, default: null })
+  cantidadDisponible: number | null;
 }

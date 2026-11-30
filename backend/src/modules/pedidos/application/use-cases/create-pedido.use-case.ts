@@ -87,6 +87,7 @@ export class CreatePedidoUseCase {
       ticketNumero,
       referencia,
       vendedorNombre: dto.vendedorNombre?.trim() || null,
+      usuarioId: dto.usuarioId ?? null,
       totalCalculado: totalCalculado ?? 0,
       totalFinal: dto.totalFinal ?? totalCalculado ?? 0,
       montoPagado: dto.montoPagado ?? null,

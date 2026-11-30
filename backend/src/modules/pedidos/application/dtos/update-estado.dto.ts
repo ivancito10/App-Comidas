@@ -1,4 +1,4 @@
-import { IsIn } from 'class-validator';
+import { IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { EstadoPedido } from '../../domain/entities/pedido.entity';
 
 export class UpdateEstadoDto {
@@ -9,4 +9,11 @@ export class UpdateEstadoDto {
 export class DespacharParcialDto {
   @IsIn(['SOPA', 'SEGUNDO'])
   tipo: 'SOPA' | 'SEGUNDO';
+}
+
+export class RecogerPlatosDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(60)
+  usuario: string;
 }

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -13,9 +14,12 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   Guarnicion,
   ModalidadPedido,
+  Pedido,
+  UsuarioRol,
   Plato,
   Referencia,
 } from '../../../types/pedido.types';
+import { apiClient } from '../../../core/api/axios.client';
 import { ModalidadTabs } from '../components/ModalidadTabs';
 import { PlatoSelectorGrid } from '../components/PlatoSelectorGrid';
 import { NotasChips } from '../components/NotasChips';
@@ -40,8 +44,13 @@ interface TomaPedidoScreenProps {
   mesas: Referencia[];
   caseras: Referencia[];
   vendedorNombre?: string | null;
+  usuarioRol?: UsuarioRol;
+  usuarioId?: string;
   initialModalidad?: ModalidadPedido;
   initialReferencia?: string;
+  editingPedido?: Pedido | null;
+  onClearEditing?: () => void;
+  onOrderSubmitted?: () => void;
 }
 
 const GUARNICIONES: Array<{ key: Guarnicion | null; label: string }> = [
@@ -55,8 +64,13 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
   mesas,
   caseras,
   vendedorNombre = null,
+  usuarioRol,
+  usuarioId,
   initialModalidad = 'MESA',
   initialReferencia = '',
+  editingPedido = null,
+  onClearEditing,
+  onOrderSubmitted,
 }) => {
   const {
     sopasDisponibles,
@@ -78,11 +92,86 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
   const [customNote, setCustomNote] = useState('');
   const [cobrarOpen, setCobrarOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [localEditingPedido, setLocalEditingPedido] = useState<Pedido | null>(null);
+  const [createdPedido, setCreatedPedido] = useState<Pedido | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [cancellingOrder, setCancellingOrder] = useState(false);
+
+  const activeEditingPedido = editingPedido ?? localEditingPedido;
+
+  const loadPedidoIntoForm = (pedido: Pedido) => {
+    setModalidad(pedido.modalidad);
+    setTicketNumero(pedido.ticketNumero ?? '');
+    setReferencia(pedido.referencia ?? '');
+
+    const loadedLines: OrderLine[] = [];
+    pedido.items.forEach((item, idx) => {
+      if (item.sopaId) {
+        const found = sopasDisponibles.find((s) => s.id === item.sopaId);
+        const plato: Plato = found ?? {
+          id: item.sopaId,
+          nombre: item.sopaNombre ?? 'Sopa',
+          tipo: 'SOPA',
+          precioAlmuerzo: 6,
+          precioSuelto: 6,
+          activoHoy: true,
+          agotado: false,
+        };
+        loadedLines.push({
+          lineKey: `edit-sopa-${item.id}-${idx}`,
+          tipo: 'SOPA',
+          platoId: plato.id,
+          plato,
+          nombre: plato.nombre,
+          guarnicion: null,
+          presa: null,
+          notas: [...(item.notas ?? [])],
+          cantidad: item.cantidad,
+        });
+      }
+      if (item.segundoId) {
+        const found = segundosDisponibles.find((s) => s.id === item.segundoId);
+        const plato: Plato = found ?? {
+          id: item.segundoId,
+          nombre: item.segundoNombre ?? 'Segundo',
+          tipo: 'SEGUNDO',
+          precioAlmuerzo: 15,
+          precioSuelto: 12,
+          activoHoy: true,
+          agotado: false,
+        };
+        loadedLines.push({
+          lineKey: `edit-seg-${item.id}-${idx}`,
+          tipo: 'SEGUNDO',
+          platoId: plato.id,
+          plato,
+          nombre: plato.nombre,
+          guarnicion: item.guarnicion ?? null,
+          presa: item.presa ?? null,
+          notas: [...(item.notas ?? [])],
+          cantidad: item.cantidad,
+        });
+      }
+    });
+
+    setLines(loadedLines);
+    setActiveLineKey(loadedLines[0]?.lineKey ?? null);
+    setCustomNote('');
+  };
 
   useEffect(() => {
-    setModalidad(initialModalidad);
-    setReferencia(initialReferencia);
-  }, [initialModalidad, initialReferencia]);
+    if (editingPedido) {
+      setLocalEditingPedido(null);
+      loadPedidoIntoForm(editingPedido);
+    }
+  }, [editingPedido]);
+
+  useEffect(() => {
+    if (!activeEditingPedido) {
+      setModalidad(initialModalidad);
+      setReferencia(initialReferencia);
+    }
+  }, [initialModalidad, initialReferencia, activeEditingPedido]);
 
   const sopaCounts = useMemo(() => {
     const map: Record<string, number> = {};
@@ -300,11 +389,55 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
       };
     });
 
+    if (activeEditingPedido) {
+      setSavingEdit(true);
+      try {
+        const { data: updated } = await apiClient.patch<Pedido>(
+          `/pedidos/${activeEditingPedido.id}`,
+          {
+            modalidad,
+            ticketNumero: ticketNumero.trim() || null,
+            referencia: referencia.trim() || null,
+            totalCalculado,
+            totalFinal: payment ? payment.totalFinal : totalCalculado,
+            montoPagado: payment ? payment.montoPagado : activeEditingPedido.montoPagado ?? null,
+            cambio: payment ? payment.cambio : activeEditingPedido.cambio ?? null,
+            pagado: payment ? true : Boolean(activeEditingPedido.pagado),
+            items: finalItems,
+          },
+        );
+        setLines([]);
+        setActiveLineKey(null);
+        setCustomNote('');
+        setTicketNumero('');
+        setReferencia('');
+        setCobrarOpen(false);
+        setLocalEditingPedido(null);
+        onClearEditing?.();
+        if (onOrderSubmitted) {
+          onOrderSubmitted();
+        } else {
+          setCreatedPedido(updated);
+        }
+        setFeedback('Pedido actualizado');
+        setTimeout(() => setFeedback(null), 2400);
+      } catch (err: any) {
+        Alert.alert(
+          'No se pudo actualizar',
+          err?.response?.data?.message || 'Ocurrió un error al actualizar el pedido.',
+        );
+      } finally {
+        setSavingEdit(false);
+      }
+      return;
+    }
+
     const result = await enviarPedido({
       modalidad,
       ticketNumero: ticketNumero.trim() || null,
       referencia: referencia.trim() || null,
       vendedorNombre: vendedorNombre || null,
+      usuarioId,
       totalCalculado,
       totalFinal: payment ? payment.totalFinal : totalCalculado,
       montoPagado: payment ? payment.montoPagado : null,
@@ -319,6 +452,13 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
     setTicketNumero('');
     setReferencia('');
     setCobrarOpen(false);
+    if (result.mode === 'online' && result.pedido) {
+      if (onOrderSubmitted) {
+        onOrderSubmitted();
+      } else {
+        setCreatedPedido(result.pedido);
+      }
+    }
     setFeedback(
       result.mode === 'online'
         ? payment
@@ -329,12 +469,73 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
     setTimeout(() => setFeedback(null), 2400);
   };
 
+  const handleCancelEditing = () => {
+    setLocalEditingPedido(null);
+    onClearEditing?.();
+    setLines([]);
+    setActiveLineKey(null);
+    setCustomNote('');
+    setTicketNumero('');
+    setReferencia(initialReferencia);
+    setModalidad(initialModalidad);
+  };
+
+  const handleCancelarCreatedPedido = async () => {
+    if (!createdPedido || cancellingOrder) return;
+    const executeCancel = async () => {
+      setCancellingOrder(true);
+      try {
+        await apiClient.patch(`/pedidos/${createdPedido.id}/cancelar`);
+        setCreatedPedido(null);
+        setFeedback('Pedido cancelado y stock restaurado');
+        setTimeout(() => setFeedback(null), 2600);
+      } catch (err: any) {
+        Alert.alert(
+          'No se pudo cancelar',
+          err?.response?.data?.message || 'Error al cancelar el pedido.',
+        );
+      } finally {
+        setCancellingOrder(false);
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined' && window.confirm('¿Seguro que deseas cancelar este pedido? Se devolverá el stock.')) {
+        await executeCancel();
+      }
+      return;
+    }
+
+    Alert.alert(
+      'Cancelar pedido',
+      '¿Seguro que deseas cancelar este pedido? Se devolverá el stock.',
+      [
+        { text: 'No', style: 'cancel' },
+        { text: 'Sí, cancelar', style: 'destructive', onPress: () => void executeCancel() },
+      ],
+    );
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.root}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 20}
     >
+      {activeEditingPedido && (
+        <View style={styles.editingBanner}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.editingBannerText}>
+              Editando pedido {activeEditingPedido.ticketNumero ? `#${activeEditingPedido.ticketNumero}` : ''}
+              {activeEditingPedido.referencia ? ` • ${activeEditingPedido.referencia}` : ''}
+            </Text>
+          </View>
+          <TouchableOpacity style={styles.editingCancelBtn} onPress={handleCancelEditing}>
+            <Text style={styles.editingCancelText}>Cancelar</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {(!isOnline || pendingOfflineCount > 0) && (
         <TouchableOpacity style={styles.offlineBanner} onPress={syncOfflineQueue}>
           <Ionicons name="cloud-offline-outline" size={16} color={COLORS.warning} />
@@ -369,6 +570,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
         showsVerticalScrollIndicator={false}
       >
         <ModalidadTabs
+          usuarioRol={usuarioRol}
           modalidad={modalidad}
           ticketNumero={ticketNumero}
           referencia={referencia}
@@ -553,7 +755,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
         <TouchableOpacity
           style={[
             styles.cobrarBtn,
-            (sending || lines.length === 0) && styles.sendBtnMuted,
+            (sending || savingEdit || lines.length === 0) && styles.sendBtnMuted,
           ]}
           onPress={() => {
             if (lines.length === 0) {
@@ -562,7 +764,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
             }
             setCobrarOpen(true);
           }}
-          disabled={sending}
+          disabled={sending || savingEdit}
           activeOpacity={0.85}
         >
           <Ionicons name="cash-outline" size={17} color={COLORS.primaryDark} />
@@ -572,18 +774,20 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
         <TouchableOpacity
           style={[
             styles.sendBtn,
-            (sending || lines.length === 0) && styles.sendBtnMuted,
+            (sending || savingEdit || lines.length === 0) && styles.sendBtnMuted,
           ]}
           onPress={() => handleEnviar()}
-          disabled={sending}
+          disabled={sending || savingEdit}
           activeOpacity={0.85}
         >
           <Text style={styles.sendBtnText}>
-            {sending
+            {sending || savingEdit
               ? '...'
-              : deductionSummary.totalPlatos > 0
-                ? `Enviar (${deductionSummary.totalPlatos})`
-                : 'Enviar'}
+              : activeEditingPedido
+                ? 'Guardar'
+                : deductionSummary.totalPlatos > 0
+                  ? `Enviar (${deductionSummary.totalPlatos})`
+                  : 'Enviar'}
           </Text>
           <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
         </TouchableOpacity>
@@ -593,10 +797,96 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
         visible={cobrarOpen}
         totalCalculado={totalCalculado}
         breakdown={breakdown}
-        confirmLabel="Cobrar y Enviar"
+        confirmLabel={activeEditingPedido ? 'Cobrar y Guardar' : 'Cobrar y Enviar'}
         onClose={() => setCobrarOpen(false)}
         onConfirm={(payment) => handleEnviar(payment)}
       />
+
+      <Modal
+        visible={Boolean(createdPedido)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCreatedPedido(null)}
+      >
+        <View style={styles.summaryOverlay}>
+          <View style={styles.summaryCard}>
+            <View style={styles.summaryHeader}>
+              <View style={styles.summaryCheckCircle}>
+                <Ionicons name="checkmark" size={22} color="#FFFFFF" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.summaryTitle}>Pedido Registrado</Text>
+                <Text style={styles.summarySub}>
+                  {createdPedido?.ticketNumero ? `Ticket #${createdPedido.ticketNumero}` : 'Sin ticket'}
+                  {createdPedido?.modalidad ? ` • ${createdPedido.modalidad}` : ''}
+                  {createdPedido?.referencia ? ` • ${createdPedido.referencia}` : ''}
+                </Text>
+              </View>
+              <Text style={styles.summaryTotalBadge}>
+                {createdPedido ? `${createdPedido.totalFinal ?? createdPedido.totalCalculado} Bs` : ''}
+              </Text>
+            </View>
+
+            <ScrollView style={styles.summaryItemsList} showsVerticalScrollIndicator={false}>
+              {(createdPedido?.items ?? []).map((item, idx) => {
+                const nombre =
+                  [item.sopaNombre, item.segundoNombre].filter(Boolean).join(' + ') || 'Plato';
+                return (
+                  <View key={`${item.id}-${idx}`} style={styles.summaryItemRow}>
+                    <Text style={styles.summaryItemQty}>{item.cantidad}x</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.summaryItemName}>{nombre}</Text>
+                      {(item.presa || item.guarnicion || (item.notas && item.notas.length > 0)) && (
+                        <Text style={styles.summaryItemMeta}>
+                          {[item.presa, item.guarnicion, ...(item.notas ?? [])]
+                            .filter(Boolean)
+                            .join(' • ')}
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+                );
+              })}
+            </ScrollView>
+
+            <View style={styles.summaryActions}>
+              <TouchableOpacity
+                style={styles.summaryEditBtn}
+                onPress={() => {
+                  if (!createdPedido) return;
+                  const target = createdPedido;
+                  setCreatedPedido(null);
+                  setLocalEditingPedido(target);
+                  loadPedidoIntoForm(target);
+                }}
+                disabled={cancellingOrder}
+              >
+                <Ionicons name="create-outline" size={16} color={COLORS.primaryDark} />
+                <Text style={styles.summaryEditText}>Editar pedido</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.summaryCancelOrderBtn}
+                onPress={handleCancelarCreatedPedido}
+                disabled={cancellingOrder}
+              >
+                <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
+                <Text style={styles.summaryCancelOrderText}>
+                  {cancellingOrder ? 'Cancelando...' : 'Cancelar pedido'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              style={styles.summaryDoneBtn}
+              onPress={() => setCreatedPedido(null)}
+              disabled={cancellingOrder}
+            >
+              <Text style={styles.summaryDoneText}>Nuevo pedido / Listo</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 };
@@ -865,6 +1155,165 @@ const styles = StyleSheet.create({
   sendBtnText: {
     color: '#FFFFFF',
     fontSize: 15,
+    fontWeight: '800',
+  },
+  editingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: '#FFFBEB',
+    borderBottomWidth: 1,
+    borderBottomColor: '#FDE68A',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  editingBannerText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  editingCancelBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+  },
+  editingCancelText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  summaryOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(17, 24, 39, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 18,
+  },
+  summaryCard: {
+    width: '100%',
+    maxWidth: 440,
+    maxHeight: '82%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 18,
+    gap: 14,
+    ...CARD_SHADOW,
+  },
+  summaryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  summaryCheckCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.success,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  summaryTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: COLORS.text,
+  },
+  summarySub: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+    marginTop: 2,
+  },
+  summaryTotalBadge: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: COLORS.primaryDark,
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  summaryItemsList: {
+    maxHeight: 240,
+    backgroundColor: '#FAF8F5',
+    borderRadius: 14,
+    padding: 12,
+  },
+  summaryItemRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EFECE6',
+  },
+  summaryItemQty: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: COLORS.primaryDark,
+    minWidth: 26,
+  },
+  summaryItemName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  summaryItemMeta: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+    marginTop: 2,
+  },
+  summaryActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  summaryEditBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: COLORS.primaryBorder,
+    borderRadius: 14,
+    paddingVertical: 11,
+  },
+  summaryEditText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.primaryDark,
+  },
+  summaryCancelOrderBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 14,
+    paddingVertical: 11,
+  },
+  summaryCancelOrderText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.danger,
+  },
+  summaryDoneBtn: {
+    backgroundColor: COLORS.primary,
+    borderRadius: 14,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  summaryDoneText: {
+    color: '#FFFFFF',
+    fontSize: 14,
     fontWeight: '800',
   },
 });

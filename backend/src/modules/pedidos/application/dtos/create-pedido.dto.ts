@@ -64,6 +64,10 @@ export class CreatePedidoDto {
   vendedorNombre?: string | null;
 
   @IsOptional()
+  @IsUUID()
+  usuarioId?: string | null;
+
+  @IsOptional()
   @IsNumber()
   @Min(0)
   totalCalculado?: number;
@@ -106,4 +110,43 @@ export class CobrarPedidoDto {
   @IsOptional()
   @IsNumber()
   cambio?: number | null;
+}
+
+export class RecogerPlatosDto {
+  @IsString()
+  @MaxLength(60)
+  usuario: string;
+}
+
+export class UpdatePedidoDto {
+  @IsOptional()
+  @IsIn(['MESA', 'LLEVAR', 'FERIA'])
+  modalidad?: ModalidadPedido;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  ticketNumero?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  referencia?: string | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  totalCalculado?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  totalFinal?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CreatePedidoItemDto)
+  items?: CreatePedidoItemDto[];
 }

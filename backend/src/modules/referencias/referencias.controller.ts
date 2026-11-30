@@ -17,8 +17,11 @@ export class ReferenciasController {
   constructor(private readonly service: ReferenciasService) {}
 
   @Get()
-  findAll(@Query('tipo') tipo?: TipoReferencia) {
-    return this.service.findAll(tipo);
+  findAll(
+    @Query('tipo') tipo?: TipoReferencia,
+    @Query('usuarioId') usuarioId?: string,
+  ) {
+    return this.service.findAll(tipo, usuarioId);
   }
 
   @Post()

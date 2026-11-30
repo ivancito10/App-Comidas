@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import {
   ReferenciaOrmEntity,
   TipoReferencia,
@@ -14,10 +14,6 @@ const DEFAULT_REFERENCIAS: Array<{ nombre: string; tipo: TipoReferencia }> = [
   { nombre: 'Mesa 4', tipo: 'MESA' },
   { nombre: 'Mesa 5', tipo: 'MESA' },
   { nombre: 'Mesa 6', tipo: 'MESA' },
-  { nombre: 'Puesto ropa', tipo: 'CASERA' },
-  { nombre: 'Frente puesto', tipo: 'CASERA' },
-  { nombre: 'Sra. chompa', tipo: 'CASERA' },
-  { nombre: 'Esquina', tipo: 'CASERA' },
 ];
 
 @Injectable()
@@ -40,7 +36,19 @@ export class ReferenciasService implements OnModuleInit {
     }
   }
 
-  findAll(tipo?: TipoReferencia) {
+  findAll(tipo?: TipoReferencia, usuarioId?: string) {
+    if (usuarioId) {
+      return this.repo.find({
+        where: tipo
+          ? [
+              { tipo, usuarioId },
+              { tipo, usuarioId: IsNull() },
+            ]
+          : [{ usuarioId }, { usuarioId: IsNull() }],
+        order: { creadoEn: 'ASC', nombre: 'ASC' },
+      });
+    }
+
     return this.repo.find({
       where: tipo ? { tipo } : undefined,
       order: { creadoEn: 'ASC', nombre: 'ASC' },
@@ -51,6 +59,7 @@ export class ReferenciasService implements OnModuleInit {
     const entity = this.repo.create({
       nombre: dto.nombre.trim(),
       tipo: dto.tipo,
+      usuarioId: dto.usuarioId?.trim() || null,
     });
     return this.repo.save(entity);
   }

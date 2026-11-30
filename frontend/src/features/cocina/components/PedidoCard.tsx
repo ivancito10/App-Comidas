@@ -10,8 +10,12 @@ interface PedidoCardProps {
   pedido: Pedido;
   onDespachar: (id: string) => void;
   onDespacharParcial?: (id: string, tipo: 'SOPA' | 'SEGUNDO') => void;
+  onEdit?: (pedido: Pedido) => void;
+  onCancel?: (pedido: Pedido) => void;
+  onReactivar?: (pedido: Pedido) => void;
   dispatching?: boolean;
   dishFilter?: DishFilter;
+  canDispatch?: boolean;
 }
 
 const MODALIDAD_STYLES: Record<
@@ -68,8 +72,12 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
   pedido,
   onDespachar,
   onDespacharParcial,
+  onEdit,
+  onCancel,
+  onReactivar,
   dispatching = false,
   dishFilter = 'TODOS',
+  canDispatch = true,
 }) => {
   const theme = MODALIDAD_STYLES[pedido.modalidad];
   const hora = new Date(pedido.creadoEn).toLocaleTimeString([], {
@@ -90,9 +98,14 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
   const hasSegundos = pedido.items.some((i) => Boolean(i.segundoNombre));
   const sopasListas = Boolean(pedido.sopasServidas);
   const segundosListos = Boolean(pedido.segundosServidos);
+  const filteredSectionServed = dishFilter === 'SOPAS'
+    ? sopasListas
+    : dishFilter === 'SEGUNDOS'
+      ? segundosListos
+        : (hasSopas && sopasListas) || (hasSegundos && segundosListos) || pedido.estado === 'DESPACHADO';
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, filteredSectionServed && styles.cardServed]}>
       <View style={[styles.accentStrip, { backgroundColor: theme.accent }]} />
 
       <View style={styles.content}>
@@ -105,6 +118,14 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
           </View>
 
           <View style={styles.timePill}>
+            {onEdit && pedido.estado === 'PENDIENTE' && (
+              <TouchableOpacity
+                style={styles.editIconBtn}
+                onPress={() => onEdit(pedido)}
+              >
+                <Ionicons name="create-outline" size={14} color={COLORS.info} />
+              </TouchableOpacity>
+            )}
             <Ionicons name="time-outline" size={13} color={COLORS.textSecondary} />
             <Text style={styles.hora}>{hora}</Text>
           </View>
@@ -205,7 +226,55 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
           ))}
         </View>
 
-        {dishFilter === 'SOPAS' && onDespacharParcial ? (
+        {pedido.estado === 'PENDIENTE' && (onEdit || onCancel) && (
+          <View style={styles.manageRow}>
+            {onEdit && (
+              <TouchableOpacity
+                style={styles.manageEditBtn}
+                onPress={() => onEdit(pedido)}
+                disabled={dispatching}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="create-outline" size={15} color={COLORS.info} />
+                <Text style={styles.manageEditText}>Editar</Text>
+              </TouchableOpacity>
+            )}
+            {onCancel && (
+              <TouchableOpacity
+                style={styles.manageCancelBtn}
+                onPress={() => onCancel(pedido)}
+                disabled={dispatching}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="trash-outline" size={15} color={COLORS.danger} />
+                <Text style={styles.manageCancelText}>Cancelar</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
+        {pedido.estado === 'CANCELADO' ? (
+          onReactivar ? (
+            <TouchableOpacity
+              style={[styles.despacharBtn, { backgroundColor: COLORS.success }]}
+              onPress={() => onReactivar(pedido)}
+              disabled={dispatching}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="refresh-circle-outline" size={20} color="#FFFFFF" />
+              <Text style={styles.despacharText}>
+                {dispatching ? 'Activando...' : 'Activar pedido'}
+              </Text>
+            </TouchableOpacity>
+          ) : null
+        ) : !canDispatch ? (
+          <View style={styles.alreadyServed}>
+            <Text style={styles.alreadyServedText}>
+              {filteredSectionServed ? '✓ Servido' : 'En preparación'}
+            </Text>
+          </View>
+        ) : dishFilter === 'SOPAS' && onDespacharParcial ? (
+          sopasListas ? <View style={styles.alreadyServed}><Text style={styles.alreadyServedText}>✓ Sopas servidas</Text></View> :
           <TouchableOpacity
             style={[styles.despacharBtn, { backgroundColor: COLORS.warning }]}
             onPress={() => onDespacharParcial(pedido.id, 'SOPA')}
@@ -218,6 +287,7 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
             </Text>
           </TouchableOpacity>
         ) : dishFilter === 'SEGUNDOS' && onDespacharParcial ? (
+          segundosListos ? <View style={styles.alreadyServed}><Text style={styles.alreadyServedText}>✓ Segundos servidos</Text></View> :
           <TouchableOpacity
             style={[styles.despacharBtn, { backgroundColor: COLORS.primary }]}
             onPress={() => onDespacharParcial(pedido.id, 'SEGUNDO')}
@@ -258,7 +328,7 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
               </View>
             )}
 
-            <TouchableOpacity
+            {canDispatch && pedido.estado !== 'DESPACHADO' && <TouchableOpacity
               style={[styles.despacharBtn, { backgroundColor: theme.accent }]}
               onPress={() => onDespachar(pedido.id)}
               disabled={dispatching}
@@ -268,7 +338,7 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
               <Text style={styles.despacharText}>
                 {dispatching ? 'Despachando...' : 'Despachado'}
               </Text>
-            </TouchableOpacity>
+            </TouchableOpacity>}
           </View>
         )}
       </View>
@@ -286,6 +356,25 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.borderLight,
     ...CARD_SHADOW,
+  },
+  cardServed: {
+    backgroundColor: '#E4E4E7',
+    opacity: 0.72,
+  },
+  editIconBtn: {
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+  },
+  readonlyPill: {
+    backgroundColor: COLORS.surfaceMuted,
+    paddingVertical: 10,
+    borderRadius: 999,
+    alignItems: 'center',
+  },
+  readonlyText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
   },
   accentStrip: {
     width: 6,
@@ -438,6 +527,13 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.success,
   },
+  alreadyServed: {
+    alignItems: 'center',
+    backgroundColor: '#D4D4D8',
+    borderRadius: 999,
+    paddingVertical: 10,
+  },
+  alreadyServedText: { color: '#52525B', fontWeight: '800' },
   actionsCol: {
     gap: 8,
     marginTop: 2,
@@ -489,5 +585,44 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '800',
+  },
+  manageRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 2,
+  },
+  manageEditBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  manageEditText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.info,
+  },
+  manageCancelBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  manageCancelText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.danger,
   },
 });

@@ -1,8 +1,10 @@
 export type TipoPlato = 'SOPA' | 'SEGUNDO';
 export type ModalidadPedido = 'MESA' | 'LLEVAR' | 'FERIA';
-export type EstadoPedido = 'PENDIENTE' | 'DESPACHADO';
+export type EstadoPedido = 'PENDIENTE' | 'DESPACHADO' | 'CANCELADO';
 export type Guarnicion = 'ARROZ' | 'FIDEO' | 'MIXTO';
 export type TipoReferencia = 'MESA' | 'CASERA';
+export type RolUsuario = 'FERIA' | 'MESERO' | 'COCINERA';
+export type UsuarioRol = RolUsuario;
 
 export interface PresaStock {
   nombre: string;
@@ -13,11 +15,13 @@ export interface Referencia {
   id: string;
   nombre: string;
   tipo: TipoReferencia;
+  usuarioId?: string | null;
 }
 
 export interface Usuario {
   id: string;
   nombre: string;
+  rol: RolUsuario;
 }
 
 export interface Plato {
@@ -50,6 +54,7 @@ export interface Pedido {
   ticketNumero?: string | null;
   referencia: string | null;
   vendedorNombre?: string | null;
+  usuarioId?: string;
   totalCalculado?: number;
   totalFinal?: number;
   montoPagado?: number | null;
@@ -58,6 +63,8 @@ export interface Pedido {
   estado: EstadoPedido;
   sopasServidas?: boolean;
   segundosServidos?: boolean;
+  platosRecogidos?: boolean;
+  recogidoPor?: string | null;
   creadoEn: string;
   items: PedidoItem[];
 }
@@ -67,6 +74,7 @@ export interface CreatePedidoPayload {
   ticketNumero?: string | null;
   referencia: string | null;
   vendedorNombre?: string | null;
+  usuarioId?: string;
   totalCalculado?: number;
   totalFinal?: number;
   montoPagado?: number | null;

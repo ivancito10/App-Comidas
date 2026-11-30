@@ -8,7 +8,7 @@ import {
 import { PedidoItemOrmEntity } from './pedido-item.orm-entity';
 
 export type ModalidadPedido = 'MESA' | 'LLEVAR' | 'FERIA';
-export type EstadoPedido = 'PENDIENTE' | 'DESPACHADO';
+export type EstadoPedido = 'PENDIENTE' | 'DESPACHADO' | 'CANCELADO';
 
 @Entity('pedidos')
 export class PedidoOrmEntity {
@@ -26,6 +26,9 @@ export class PedidoOrmEntity {
 
   @Column({ name: 'vendedor_nombre', type: 'varchar', length: 60, nullable: true })
   vendedorNombre: string | null;
+
+  @Column({ name: 'usuario_id', type: 'uuid', nullable: true })
+  usuarioId: string | null;
 
   @Column({ name: 'total_calculado', type: 'double precision', default: 0 })
   totalCalculado: number;
@@ -50,6 +53,12 @@ export class PedidoOrmEntity {
 
   @Column({ name: 'segundos_servidos', type: 'boolean', default: false })
   segundosServidos: boolean;
+
+  @Column({ name: 'platos_recogidos', type: 'boolean', default: false })
+  platosRecogidos: boolean;
+
+  @Column({ name: 'recogido_por', type: 'varchar', length: 60, nullable: true })
+  recogidoPor: string | null;
 
   @CreateDateColumn({ name: 'creado_en', type: 'timestamptz' })
   creadoEn: Date;

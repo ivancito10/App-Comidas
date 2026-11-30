@@ -1,10 +1,17 @@
 import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { UsuarioOrmEntity } from '../../shared/database/entities/usuario.orm-entity';
+import {
+  RolUsuario,
+  UsuarioOrmEntity,
+} from '../../shared/database/entities/usuario.orm-entity';
 import { CreateUsuarioDto } from './usuarios.dto';
 
-const DEFAULT_USUARIOS = ['Vendedor 1', 'Vendedor 2'];
+const DEFAULT_USUARIOS: Array<{ nombre: string; rol: RolUsuario }> = [
+  { nombre: 'Mesero', rol: 'MESERO' },
+  { nombre: 'Vendedor Feria', rol: 'FERIA' },
+  { nombre: 'Cocinera', rol: 'COCINERA' },
+];
 
 @Injectable()
 export class UsuariosService implements OnModuleInit {
@@ -18,7 +25,7 @@ export class UsuariosService implements OnModuleInit {
       const count = await this.repo.count();
       if (count === 0) {
         await this.repo.save(
-          DEFAULT_USUARIOS.map((nombre) => this.repo.create({ nombre })),
+          DEFAULT_USUARIOS.map((u) => this.repo.create(u)),
         );
       }
     } catch {
@@ -33,7 +40,10 @@ export class UsuariosService implements OnModuleInit {
   }
 
   create(dto: CreateUsuarioDto) {
-    const entity = this.repo.create({ nombre: dto.nombre.trim() });
+    const entity = this.repo.create({
+      nombre: dto.nombre.trim(),
+      rol: dto.rol ?? 'MESERO',
+    });
     return this.repo.save(entity);
   }
 

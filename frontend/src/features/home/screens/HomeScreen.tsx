@@ -19,6 +19,7 @@ import {
   Referencia,
   TipoReferencia,
   Usuario,
+  UsuarioRol,
 } from '../../../types/pedido.types';
 import { CARD_SHADOW, COLORS, SOFT_SHADOW } from '../../../theme/theme';
 
@@ -28,7 +29,7 @@ interface HomeScreenProps {
   usuarios: Usuario[];
   activeUsuario: Usuario;
   onSelectUsuario: (u: Usuario) => void;
-  onAddUsuario: (nombre: string) => Promise<void>;
+  onAddUsuario: (nombre: string, rol: UsuarioRol) => Promise<void>;
   onRemoveUsuario: (id: string) => Promise<void>;
   onAddReferencia: (nombre: string, tipo: TipoReferencia) => Promise<void>;
   onRemoveReferencia: (id: string) => Promise<void>;
@@ -62,6 +63,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [showAddCasera, setShowAddCasera] = useState(false);
 
   const [nuevoUsuario, setNuevoUsuario] = useState('');
+  const [nuevoRol, setNuevoRol] = useState<UsuarioRol>('MESERO');
   const [showAddUsuario, setShowAddUsuario] = useState(false);
 
   const fetchMenu = useCallback(async () => {
@@ -105,7 +107,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       Alert.alert('Nombre requerido', 'Escribe el nombre del vendedor.');
       return;
     }
-    await onAddUsuario(nuevoUsuario.trim());
+    await onAddUsuario(nuevoUsuario.trim(), nuevoRol);
     setNuevoUsuario('');
     setShowAddUsuario(false);
   };
@@ -407,6 +409,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               placeholder="Ej. María / Carlos"
               placeholderTextColor={COLORS.textMuted}
             />
+            {(['FERIA', 'MESERO', 'COCINERA'] as UsuarioRol[]).map((rol) => (
+              <TouchableOpacity key={rol} onPress={() => setNuevoRol(rol)} style={[styles.refPill, nuevoRol === rol && { backgroundColor: COLORS.primary }]}>
+                <Text style={[styles.refPillText, nuevoRol === rol && { color: '#fff' }]}>{rol}</Text>
+              </TouchableOpacity>
+            ))}
             <TouchableOpacity
               style={[styles.inlineSaveBtn, { backgroundColor: COLORS.warning }]}
               onPress={handleAgregarUsuario}
@@ -441,7 +448,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       { color: isSelected ? '#FFFFFF' : '#92400E' },
                     ]}
                   >
-                    {isSelected ? `✓ ${u.nombre}` : u.nombre}
+                    {isSelected ? `✓ ${u.nombre}` : u.nombre} · {u.rol}
                   </Text>
                 </TouchableOpacity>
                 {usuarios.length > 1 && (

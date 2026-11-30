@@ -1,5 +1,5 @@
 export type ModalidadPedido = 'MESA' | 'LLEVAR' | 'FERIA';
-export type EstadoPedido = 'PENDIENTE' | 'DESPACHADO';
+export type EstadoPedido = 'PENDIENTE' | 'DESPACHADO' | 'CANCELADO';
 export type Guarnicion = 'ARROZ' | 'FIDEO' | 'MIXTO';
 
 export interface PedidoItem {
@@ -31,6 +31,9 @@ export class Pedido {
     public readonly ticketNumero: string | null = null,
     public readonly sopasServidas: boolean = false,
     public readonly segundosServidos: boolean = false,
+    public readonly usuarioId: string | null = null,
+    public readonly platosRecogidos: boolean = false,
+    public readonly recogidoPor: string | null = null,
   ) {
     if (!items || items.length === 0) {
       throw new Error('Un pedido debe tener al menos un plato');

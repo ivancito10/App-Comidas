@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiClient } from '../../../core/api/axios.client';
+import { socketService } from '../../../core/socket/socket.service';
 import { Pedido, Plato } from '../../../types/pedido.types';
 import { CobrarModal } from '../../../components/CobrarModal';
 import {
@@ -35,7 +36,19 @@ function toYmd(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-export const CajaScreen: React.FC = () => {
+export const CajaScreen: React.FC<{
+  usuarioId?: string;
+  aislarUsuario?: boolean;
+  usuarioNombre?: string;
+  puedeRecogerPlatos?: boolean;
+  onEditPedido?: (pedido: Pedido) => void;
+}> = ({
+  usuarioId,
+  aislarUsuario = false,
+  usuarioNombre = '',
+  puedeRecogerPlatos = false,
+  onEditPedido,
+}) => {
   const [pedidosHoy, setPedidosHoy] = useState<Pedido[]>([]);
   const [catalogo, setCatalogo] = useState<Plato[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,6 +63,17 @@ export const CajaScreen: React.FC = () => {
   const { width } = useWindowDimensions();
   const isWide = width >= 1200;
   const isTablet = width >= 768;
+
+  const matchesUsuario = useCallback(
+    (p: Pedido) => {
+      if (!aislarUsuario) return true;
+      if (usuarioId && !usuarioId.startsWith('local-') && p.usuarioId) {
+        return p.usuarioId === usuarioId;
+      }
+      return Boolean(usuarioNombre && p.vendedorNombre === usuarioNombre);
+    },
+    [aislarUsuario, usuarioId, usuarioNombre],
+  );
 
   const fetchHoy = useCallback(async () => {
     setLoading(true);
@@ -79,7 +103,7 @@ export const CajaScreen: React.FC = () => {
         apiClient.get<Pedido[]>('/pedidos/hoy', { params }),
         apiClient.get<Plato[]>('/menu/catalogo').catch(() => ({ data: [] as Plato[] })),
       ]);
-      setPedidosHoy(pedidosRes.data);
+      setPedidosHoy(pedidosRes.data.filter(matchesUsuario));
       if (Array.isArray(menuRes.data) && menuRes.data.length > 0) {
         setCatalogo(menuRes.data);
       }
@@ -88,11 +112,36 @@ export const CajaScreen: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [datePreset, desdeInput, hastaInput]);
+  }, [datePreset, desdeInput, hastaInput, matchesUsuario]);
 
   useEffect(() => {
     fetchHoy();
   }, [fetchHoy]);
+
+  useEffect(() => {
+    const unsubNuevo = socketService.onNuevoPedido((pedido) => {
+      if (datePreset !== 'HOY' || !matchesUsuario(pedido)) return;
+      setPedidosHoy((prev) =>
+        prev.some((item) => item.id === pedido.id) ? prev : [pedido, ...prev],
+      );
+    });
+    const unsubActualizado = socketService.onPedidoActualizado((pedido) => {
+      if (pedido.estado === 'CANCELADO') {
+        setPedidosHoy((prev) => prev.filter((item) => item.id !== pedido.id));
+        return;
+      }
+      if (!matchesUsuario(pedido)) return;
+      setPedidosHoy((prev) =>
+        prev.some((item) => item.id === pedido.id)
+          ? prev.map((item) => (item.id === pedido.id ? pedido : item))
+          : [pedido, ...prev],
+      );
+    });
+    return () => {
+      unsubNuevo();
+      unsubActualizado();
+    };
+  }, [datePreset, matchesUsuario]);
 
   const vendedores = useMemo(() => {
     const names = new Set<string>();
@@ -170,6 +219,15 @@ export const CajaScreen: React.FC = () => {
       setSelectedPedido(null);
     } catch {
       Alert.alert('Error', 'No se pudo registrar el cobro.');
+    }
+  };
+
+  const handleRecogerPlatos = async (pedido: Pedido) => {
+    try {
+      const { data } = await apiClient.patch<Pedido>(`/pedidos/${pedido.id}/recoger-platos`, { usuario: usuarioNombre });
+      setPedidosHoy((prev) => prev.map((p) => p.id === data.id ? data : p));
+    } catch {
+      Alert.alert('Error', 'No se pudo registrar el recojo de platos.');
     }
   };
 
@@ -462,6 +520,11 @@ export const CajaScreen: React.FC = () => {
                     {p.pagado ? 'Pagado' : 'Por cobrar'}
                   </Text>
                 </View>
+                {p.modalidad === 'FERIA' && <View style={[styles.statusPill, { marginTop: 5, backgroundColor: p.platosRecogidos ? COLORS.successSoft : COLORS.warningSoft }]}>
+                  <Text style={[styles.statusText, { color: p.platosRecogidos ? COLORS.success : COLORS.warning }]}>
+                    {p.platosRecogidos ? `Platos recogidos por ${p.recogidoPor || 'usuario'}` : 'Platos sin recoger'}
+                  </Text>
+                </View>}
               </View>
             </View>
 
@@ -492,6 +555,21 @@ export const CajaScreen: React.FC = () => {
               >
                 <Ionicons name="cash-outline" size={16} color="#FFFFFF" />
                 <Text style={styles.cobrarBtnText}>Cobrar ahora</Text>
+              </TouchableOpacity>
+            )}
+            {p.modalidad === 'FERIA' && !p.platosRecogidos && puedeRecogerPlatos && (
+              <TouchableOpacity style={styles.recogerPlatosBtn} onPress={() => handleRecogerPlatos(p)}>
+                <Ionicons name="restaurant-outline" size={16} color="#FFFFFF" />
+                <Text style={styles.recogerPlatosText}>Recoger platos</Text>
+              </TouchableOpacity>
+            )}
+            {onEditPedido && p.estado === 'PENDIENTE' && !p.pagado && (
+              <TouchableOpacity
+                style={[styles.recogerPlatosBtn, { backgroundColor: COLORS.info }]}
+                onPress={() => onEditPedido(p)}
+              >
+                <Ionicons name="create-outline" size={16} color="#FFFFFF" />
+                <Text style={styles.recogerPlatosText}>Editar pedido</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -819,4 +897,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
   },
+  recogerPlatosBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
+    backgroundColor: COLORS.success, paddingVertical: 11, borderRadius: 12,
+  },
+  recogerPlatosText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
 });

@@ -18,6 +18,9 @@ export class ReferenciaOrmEntity {
   @Column({ type: 'varchar', length: 20 })
   tipo: TipoReferencia;
 
+  @Column({ name: 'usuario_id', type: 'varchar', length: 64, nullable: true })
+  usuarioId: string | null;
+
   @CreateDateColumn({ name: 'creado_en' })
   creadoEn: Date;
 }

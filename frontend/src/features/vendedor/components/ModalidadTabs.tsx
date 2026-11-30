@@ -1,11 +1,12 @@
 import React from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ModalidadPedido, Referencia } from '../../../types/pedido.types';
+import { ModalidadPedido, Referencia, UsuarioRol } from '../../../types/pedido.types';
 import { CARD_SHADOW, COLORS } from '../../../theme/theme';
 
 interface ModalidadTabsProps {
   modalidad: ModalidadPedido;
+  usuarioRol?: UsuarioRol;
   ticketNumero: string;
   referencia: string;
   mesas: Referencia[];
@@ -30,6 +31,7 @@ const FAMILIA_TAGS = ['Fam 1', 'Fam 2', 'Fam 3', 'Izq', 'Centro', 'Der'];
 
 export const ModalidadTabs: React.FC<ModalidadTabsProps> = ({
   modalidad,
+  usuarioRol,
   ticketNumero,
   referencia,
   mesas,
@@ -56,7 +58,7 @@ export const ModalidadTabs: React.FC<ModalidadTabsProps> = ({
   return (
     <View style={styles.card}>
       <View style={styles.tabsRow}>
-        {MODALIDADES.map((m) => {
+        {MODALIDADES.filter((m) => usuarioRol === 'FERIA' ? m.key === 'FERIA' : usuarioRol === 'MESERO' ? m.key !== 'FERIA' : true).map((m) => {
           const active = modalidad === m.key;
           return (
             <TouchableOpacity

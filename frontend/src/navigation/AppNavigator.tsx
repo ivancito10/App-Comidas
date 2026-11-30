@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Modal,
   Platform,
   StyleSheet,
@@ -16,12 +17,14 @@ import { loadServerUrl, setServerUrl } from '../core/api/axios.client';
 import { socketService } from '../core/socket/socket.service';
 import { useReferencias } from '../core/hooks/useReferencias';
 import { useUsuarios } from '../core/hooks/useUsuarios';
+import { EditarPedidoModal } from '../components/EditarPedidoModal';
+import { LoginScreen } from '../features/auth/screens/LoginScreen';
 import { HomeScreen } from '../features/home/screens/HomeScreen';
 import { TomaPedidoScreen } from '../features/vendedor/screens/TomaPedidoScreen';
 import { DespachoScreen } from '../features/cocina/screens/DespachoScreen';
 import { ConfigurarMenuScreen } from '../features/menu-diario/screens/ConfigurarMenuScreen';
 import { CajaScreen } from '../features/caja/screens/CajaScreen';
-import { ModalidadPedido } from '../types/pedido.types';
+import { ModalidadPedido, Pedido } from '../types/pedido.types';
 import { CARD_SHADOW, COLORS, SOFT_SHADOW } from '../theme/theme';
 
 type AppRole = 'HOME' | 'VENDEDOR' | 'COCINA' | 'MENU' | 'CAJA';
@@ -70,9 +73,11 @@ export const AppNavigator: React.FC = () => {
   const [serverInput, setServerInput] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [socketConnected, setSocketConnected] = useState(false);
+  const [meseroModoCocinera, setMeseroModoCocinera] = useState(false);
 
   const [quickModalidad, setQuickModalidad] = useState<ModalidadPedido>('MESA');
   const [quickRef, setQuickRef] = useState('');
+  const [editingPedido, setEditingPedido] = useState<Pedido | null>(null);
   const [isLandscapeLocked, setIsLandscapeLocked] = useState(false);
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height;
@@ -97,21 +102,35 @@ export const AppNavigator: React.FC = () => {
   };
 
   const {
-    mesas,
-    caseras,
-    fetchReferencias,
-    addReferencia,
-    removeReferencia,
-  } = useReferencias();
-
-  const {
     usuarios,
     activeUsuario,
+    isAuthenticated,
+    sessionLoading,
     fetchUsuarios,
     selectUsuario,
+    logout,
     addUsuario,
     removeUsuario,
   } = useUsuarios();
+
+  const handleLogout = async () => {
+    setDrawerOpen(false);
+    setMeseroModoCocinera(false);
+    setEditingPedido(null);
+    await logout();
+  };
+
+  const { mesas, caseras, fetchReferencias, addReferencia, removeReferencia } = useReferencias(activeUsuario.id);
+  const effectiveRole = activeUsuario.rol === 'MESERO' && meseroModoCocinera ? 'COCINERA' : activeUsuario.rol;
+  const allowedLinks: AppRole[] = effectiveRole === 'FERIA'
+    ? ['HOME', 'VENDEDOR', 'COCINA', 'CAJA']
+    : effectiveRole === 'COCINERA'
+      ? ['COCINA', 'MENU']
+      : ['HOME', 'MENU', 'VENDEDOR', 'COCINA', 'CAJA'];
+
+  useEffect(() => {
+    if (!allowedLinks.includes(role)) setRole(allowedLinks[0]);
+  }, [effectiveRole, role]);
 
   useEffect(() => {
     let unsub: (() => void) | undefined;
@@ -135,9 +154,14 @@ export const AppNavigator: React.FC = () => {
   };
 
   const handleQuickOrder = (modalidad: ModalidadPedido, referencia = '') => {
-    setQuickModalidad(modalidad);
+    setEditingPedido(null);
+    setQuickModalidad(activeUsuario.rol === 'FERIA' ? 'FERIA' : modalidad);
     setQuickRef(referencia);
     setRole('VENDEDOR');
+  };
+
+  const handleEditPedido = (pedido: Pedido) => {
+    setEditingPedido(pedido);
   };
 
   const headerSubtitle =
@@ -150,6 +174,79 @@ export const AppNavigator: React.FC = () => {
           : role === 'CAJA'
             ? 'CAJA Y VENTAS'
             : 'MENÚ DEL DÍA';
+
+  const settingsModal = (
+    <Modal visible={settingsOpen} transparent animationType="fade">
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalCard}>
+          <View style={styles.modalHeader}>
+            <View style={styles.modalIconWrap}>
+              <Ionicons
+                name="server-outline"
+                size={22}
+                color={COLORS.primary}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.modalTitle}>Servidor NestJS</Text>
+              <Text style={styles.modalHint}>
+                Dominio o IP local en la feria (ej. http://192.168.1.50:3000)
+              </Text>
+            </View>
+          </View>
+
+          <TextInput
+            style={styles.modalInput}
+            value={serverInput}
+            onChangeText={setServerInput}
+            autoCapitalize="none"
+            autoCorrect={false}
+            placeholder="http://192.168.1.100:3000"
+            placeholderTextColor={COLORS.textMuted}
+          />
+
+          <View style={styles.modalActions}>
+            <TouchableOpacity
+              style={styles.modalCancel}
+              onPress={() => setSettingsOpen(false)}
+            >
+              <Text style={styles.modalCancelText}>Cancelar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.modalSave}
+              onPress={handleSaveServer}
+            >
+              <Text style={styles.modalSaveText}>Guardar conexión</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+
+  if (sessionLoading) {
+    return (
+      <SafeAreaView style={styles.loadingRoot} edges={['top', 'bottom']}>
+        <ActivityIndicator size="large" color={COLORS.primary} />
+      </SafeAreaView>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <>
+        <LoginScreen
+          usuarios={usuarios}
+          loading={sessionLoading}
+          onSelectUsuario={(u) => void selectUsuario(u)}
+          onAddUsuario={addUsuario}
+          onRefreshUsuarios={fetchUsuarios}
+          onOpenSettings={() => setSettingsOpen(true)}
+        />
+        {settingsModal}
+      </>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.screenRoot} edges={['top', 'bottom']}>
@@ -172,6 +269,11 @@ export const AppNavigator: React.FC = () => {
         </View>
 
         <View style={styles.rightActions}>
+          {activeUsuario.rol === 'MESERO' && (
+            <TouchableOpacity style={styles.iconBtn} onPress={() => setMeseroModoCocinera((value) => !value)} activeOpacity={0.75}>
+              <Text style={{ color: COLORS.primary, fontSize: 10, fontWeight: '800' }}>{meseroModoCocinera ? 'MESERO' : 'MODO COCINA'}</Text>
+            </TouchableOpacity>
+          )}
           {Platform.OS !== 'web' && (
             <TouchableOpacity
               style={styles.iconBtn}
@@ -223,6 +325,15 @@ export const AppNavigator: React.FC = () => {
               color={COLORS.text}
             />
           </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.logoutHeaderBtn}
+            onPress={() => void handleLogout()}
+            activeOpacity={0.75}
+          >
+            <Ionicons name="log-out-outline" size={18} color={COLORS.danger} />
+            <Text style={styles.logoutHeaderText}>Salir</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -249,18 +360,41 @@ export const AppNavigator: React.FC = () => {
             mesas={mesas}
             caseras={caseras}
             vendedorNombre={activeUsuario.nombre}
+            usuarioRol={effectiveRole}
+            usuarioId={activeUsuario.id.startsWith('local-') ? undefined : activeUsuario.id}
             initialModalidad={quickModalidad}
             initialReferencia={quickRef}
+            editingPedido={editingPedido}
+            onClearEditing={() => setEditingPedido(null)}
+            onOrderSubmitted={() => setRole('COCINA')}
           />
         )}
-        {role === 'COCINA' && <DespachoScreen />}
-        {role === 'CAJA' && <CajaScreen />}
+        {role === 'COCINA' && (
+          <DespachoScreen
+            usuarioId={activeUsuario.id}
+            usuarioNombre={activeUsuario.nombre}
+            aislarUsuario={activeUsuario.rol === 'FERIA'}
+            canDispatch={effectiveRole === 'COCINERA'}
+            canManageOrders={activeUsuario.rol !== 'COCINERA'}
+            showFeriaFilter={effectiveRole !== 'FERIA'}
+            onEditPedido={activeUsuario.rol !== 'COCINERA' ? handleEditPedido : undefined}
+          />
+        )}
+        {role === 'CAJA' && (
+          <CajaScreen
+            usuarioId={activeUsuario.id}
+            aislarUsuario={activeUsuario.rol === 'FERIA'}
+            usuarioNombre={activeUsuario.nombre}
+            puedeRecogerPlatos={effectiveRole === 'FERIA'}
+            onEditPedido={handleEditPedido}
+          />
+        )}
         {role === 'MENU' && <ConfigurarMenuScreen />}
       </View>
 
       {/* Bottom Tab Bar estilo Ember & Grill */}
       <View style={styles.bottomBar}>
-        <TouchableOpacity
+        {effectiveRole !== 'COCINERA' && <TouchableOpacity
           style={styles.bottomTab}
           onPress={() => setRole('HOME')}
           activeOpacity={0.7}
@@ -278,9 +412,9 @@ export const AppNavigator: React.FC = () => {
           >
             Inicio
           </Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
 
-        <TouchableOpacity
+        {effectiveRole !== 'FERIA' && <TouchableOpacity
           style={styles.bottomTab}
           onPress={() => setRole('MENU')}
           activeOpacity={0.7}
@@ -298,9 +432,9 @@ export const AppNavigator: React.FC = () => {
           >
             Menú
           </Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
 
-        <TouchableOpacity
+        {effectiveRole !== 'COCINERA' && <TouchableOpacity
           style={styles.centerOrderWrap}
           onPress={() => handleQuickOrder('MESA', '')}
           activeOpacity={0.85}
@@ -316,7 +450,7 @@ export const AppNavigator: React.FC = () => {
           >
             Pedir
           </Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
 
         <TouchableOpacity
           style={styles.bottomTab}
@@ -338,7 +472,7 @@ export const AppNavigator: React.FC = () => {
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
+        {effectiveRole !== 'COCINERA' && <TouchableOpacity
           style={styles.bottomTab}
           onPress={() => setRole('CAJA')}
           activeOpacity={0.7}
@@ -356,7 +490,7 @@ export const AppNavigator: React.FC = () => {
           >
             Caja
           </Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </View>
 
       {/* Menú Hamburguesa Lateral (Drawer) */}
@@ -384,7 +518,7 @@ export const AppNavigator: React.FC = () => {
             </View>
 
             <View style={styles.drawerLinks}>
-              {DRAWER_LINKS.map((item) => {
+              {DRAWER_LINKS.filter((item) => allowedLinks.includes(item.role)).map((item) => {
                 const active = role === item.role;
                 return (
                   <TouchableOpacity
@@ -435,6 +569,14 @@ export const AppNavigator: React.FC = () => {
                 IP: {serverInput || 'Configurar'}
               </Text>
             </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.drawerLogoutBtn}
+              onPress={() => void handleLogout()}
+            >
+              <Ionicons name="log-out-outline" size={18} color={COLORS.danger} />
+              <Text style={styles.drawerLogoutText}>Cerrar sesión</Text>
+            </TouchableOpacity>
           </View>
 
           <TouchableOpacity
@@ -446,52 +588,17 @@ export const AppNavigator: React.FC = () => {
       </Modal>
 
       {/* Modal IP Servidor */}
-      <Modal visible={settingsOpen} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <View style={styles.modalIconWrap}>
-                <Ionicons
-                  name="server-outline"
-                  size={22}
-                  color={COLORS.primary}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>Servidor NestJS</Text>
-                <Text style={styles.modalHint}>
-                  Dominio o IP local en la feria (ej. http://192.168.1.50:3000)
-                </Text>
-              </View>
-            </View>
+      {settingsModal}
 
-            <TextInput
-              style={styles.modalInput}
-              value={serverInput}
-              onChangeText={setServerInput}
-              autoCapitalize="none"
-              autoCorrect={false}
-              placeholder="http://192.168.1.100:3000"
-              placeholderTextColor={COLORS.textMuted}
-            />
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancel}
-                onPress={() => setSettingsOpen(false)}
-              >
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.modalSave}
-                onPress={handleSaveServer}
-              >
-                <Text style={styles.modalSaveText}>Guardar conexión</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      {/* Modal Editar Pedido (Cocina y Caja sin salir de la vista) */}
+      <EditarPedidoModal
+        visible={Boolean(editingPedido)}
+        pedido={editingPedido}
+        mesas={mesas}
+        caseras={caseras}
+        usuarioRol={effectiveRole}
+        onClose={() => setEditingPedido(null)}
+      />
     </SafeAreaView>
   );
 };
@@ -770,5 +877,44 @@ const styles = StyleSheet.create({
   modalSaveText: {
     color: '#FFFFFF',
     fontWeight: '800',
+  },
+  loadingRoot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FAF8F5',
+  },
+  logoutHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  logoutHeaderText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.danger,
+  },
+  drawerLogoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 14,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    marginTop: 8,
+  },
+  drawerLogoutText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.danger,
   },
 });

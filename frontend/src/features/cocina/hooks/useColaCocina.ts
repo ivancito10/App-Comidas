@@ -35,7 +35,7 @@ function formatPedidoSpeech(pedido: Pedido): string {
   return `Nuevo pedido${vendorPart} ${modLabel}${refPart}: ${parts.join(', ')}`;
 }
 
-export function useColaCocina() {
+export function useColaCocina(usuarioId?: string, aislarUsuario = false) {
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [loading, setLoading] = useState(true);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
@@ -43,19 +43,24 @@ export function useColaCocina() {
 
   const fetchCola = useCallback(async () => {
     try {
-      const { data } = await apiClient.get<Pedido[]>('/pedidos/cola');
-      setPedidos(data);
+      const [hoyRes, canceladosRes] = await Promise.all([
+        apiClient.get<Pedido[]>('/pedidos/hoy'),
+        apiClient.get<Pedido[]>('/pedidos/cancelados').catch(() => ({ data: [] as Pedido[] })),
+      ]);
+      const merged = [...hoyRes.data, ...canceladosRes.data];
+      setPedidos(aislarUsuario ? merged.filter((p) => p.usuarioId === usuarioId) : merged);
     } catch {
       // Keep existing state on network hiccup
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [usuarioId, aislarUsuario]);
 
   useEffect(() => {
     fetchCola();
 
     const unsubNuevo = socketService.onNuevoPedido((pedido) => {
+      if (aislarUsuario && pedido.usuarioId !== usuarioId) return;
       setPedidos((prev) => {
         if (prev.some((p) => p.id === pedido.id)) return prev;
         return [...prev, pedido];
@@ -67,16 +72,18 @@ export function useColaCocina() {
     });
 
     const unsubDespachado = socketService.onPedidoDespachado((pedido) => {
-      setPedidos((prev) => prev.filter((p) => p.id !== pedido.id));
+      setPedidos((prev) => prev.some((p) => p.id === pedido.id)
+        ? prev.map((p) => p.id === pedido.id ? pedido : p)
+        : [...prev, pedido]);
     });
 
     const unsubActualizado = socketService.onPedidoActualizado((pedido) => {
-      setPedidos((prev) => {
-        if (pedido.estado === 'DESPACHADO') {
-          return prev.filter((p) => p.id !== pedido.id);
-        }
-        return prev.map((p) => (p.id === pedido.id ? pedido : p));
-      });
+      if (aislarUsuario && pedido.usuarioId !== usuarioId) return;
+      setPedidos((prev) =>
+        prev.some((p) => p.id === pedido.id)
+          ? prev.map((p) => (p.id === pedido.id ? pedido : p))
+          : [...prev, pedido],
+      );
     });
 
     const unsubConn = socketService.onConnectionChange((connected) => {
@@ -91,14 +98,36 @@ export function useColaCocina() {
       unsubActualizado();
       unsubConn();
     };
-  }, [fetchCola, voiceEnabled]);
+  }, [fetchCola, voiceEnabled, aislarUsuario, usuarioId]);
 
   const despacharPedido = async (id: string) => {
     setDispatchingId(id);
     try {
-      await apiClient.patch(`/pedidos/${id}/despachar`);
-      setPedidos((prev) => prev.filter((p) => p.id !== id));
+      const { data } = await apiClient.patch<Pedido>(`/pedidos/${id}/despachar`);
+      setPedidos((prev) => prev.map((p) => p.id === id ? data : p));
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    } finally {
+      setDispatchingId(null);
+    }
+  };
+
+  const cancelarPedido = async (id: string) => {
+    setDispatchingId(id);
+    try {
+      const { data } = await apiClient.patch<Pedido>(`/pedidos/${id}/cancelar`);
+      setPedidos((prev) => prev.map((p) => (p.id === id ? data : p)));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    } finally {
+      setDispatchingId(null);
+    }
+  };
+
+  const reactivarPedido = async (id: string) => {
+    setDispatchingId(id);
+    try {
+      const { data } = await apiClient.patch<Pedido>(`/pedidos/${id}/reactivar`);
+      setPedidos((prev) => prev.map((p) => (p.id === id ? data : p)));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } finally {
       setDispatchingId(null);
     }
@@ -112,9 +141,6 @@ export function useColaCocina() {
         { tipo },
       );
       setPedidos((prev) => {
-        if (data.estado === 'DESPACHADO') {
-          return prev.filter((p) => p.id !== data.id);
-        }
         return prev.map((p) => (p.id === data.id ? data : p));
       });
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -130,6 +156,8 @@ export function useColaCocina() {
     setVoiceEnabled,
     dispatchingId,
     despacharPedido,
+    cancelarPedido,
+    reactivarPedido,
     despacharParcial,
     refreshCola: fetchCola,
   };

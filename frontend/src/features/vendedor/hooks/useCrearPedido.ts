@@ -69,12 +69,12 @@ export function useCrearPedido() {
 
   const enviarPedido = async (
     payload: CreatePedidoPayload,
-  ): Promise<{ mode: 'online' | 'offline' }> => {
+  ): Promise<{ mode: 'online' | 'offline'; pedido?: Pedido }> => {
     setSending(true);
     try {
-      await apiClient.post('/pedidos', payload);
+      const { data } = await apiClient.post<Pedido>('/pedidos', payload);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      return { mode: 'online' };
+      return { mode: 'online', pedido: data };
     } catch {
       const queue = await offlineQueueService.enqueue(payload);
       setPendingOfflineCount(queue.length);

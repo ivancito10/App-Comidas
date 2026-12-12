@@ -1086,12 +1086,12 @@ const styles = StyleSheet.create({
   },
   qrModalCard: {
     width: '100%',
-    maxWidth: 400,
+    maxWidth: 360,
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
     padding: 18,
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
     ...CARD_SHADOW,
   },
   qrModalHeader: {
@@ -1106,9 +1106,8 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   qrModalImage: {
-    width: '100%',
-    maxWidth: 340,
-    aspectRatio: 1,
+    width: 280,
+    height: 280,
     borderRadius: 14,
   },
   qrCloseBtn: {

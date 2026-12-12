@@ -76,9 +76,16 @@ export const DespachoScreen: React.FC<DespachoScreenProps> = ({
     cancelarPedido,
     reactivarPedido,
     despacharParcial,
+    servirItem,
     entregarParcial,
     refreshCola,
   } = useColaCocina();
+
+  const handleServirItem = (pedidoId: string, itemId: string, servido: boolean) => {
+    servirItem(pedidoId, itemId, servido).catch(() => {
+      Alert.alert('Error', 'No se pudo actualizar el estado del plato.');
+    });
+  };
 
   const handleReactivarPedido = (pedido: Pedido) => {
     reactivarPedido(pedido.id).catch((err: any) => {
@@ -195,17 +202,22 @@ export const DespachoScreen: React.FC<DespachoScreenProps> = ({
 
     // Mover tarjetas ya servidas al final manteniendo pendientes arriba
     const isCardServed = (p: Pedido): boolean => {
-      if (dishFilter === 'SOPAS') return Boolean(p.sopasServidas);
-      if (dishFilter === 'SEGUNDOS') return Boolean(p.segundosServidos);
-      if (dishFilter === 'TODOS') {
-        const hasSopas = p.items.some((it) => Boolean(it.sopaNombre));
-        const hasSegundos = p.items.some((it) => Boolean(it.segundoNombre));
-        return (
-          (!hasSopas || Boolean(p.sopasServidas)) &&
-          (!hasSegundos || Boolean(p.segundosServidos))
-        );
-      }
-      return false;
+      const visible = p.items.filter((it) => {
+        if (sourceFilter.kind === 'LLEVAR' && p.modalidad !== 'LLEVAR' && !it.paraLlevar) {
+          return false;
+        }
+        if (sourceFilter.kind === 'MESA' && it.paraLlevar) return false;
+        if (dishFilter === 'SOPAS') return Boolean(it.sopaNombre);
+        if (dishFilter === 'SEGUNDOS') return Boolean(it.segundoNombre);
+        return true;
+      });
+      if (visible.length === 0) return false;
+      return visible.every((it) => {
+        if (it.servido !== undefined) return Boolean(it.servido);
+        if (it.sopaNombre && !it.segundoNombre) return Boolean(p.sopasServidas);
+        if (it.segundoNombre && !it.sopaNombre) return Boolean(p.segundosServidos);
+        return Boolean(p.sopasServidas) && Boolean(p.segundosServidos);
+      });
     };
 
     return [...list].sort((a, b) => {
@@ -673,6 +685,7 @@ export const DespachoScreen: React.FC<DespachoScreenProps> = ({
               onDespachar={despacharPedido}
               onDeshacerDespacho={canDispatch ? handleDeshacerDespacho : undefined}
               onDespacharParcial={despacharParcial}
+              onServirItem={canDispatch ? handleServirItem : undefined}
               onEdit={canManageOrders ? onEditPedido : undefined}
               onCancel={canManageOrders ? handleCancelarPedido : undefined}
               onReactivar={canManageOrders ? handleReactivarPedido : undefined}

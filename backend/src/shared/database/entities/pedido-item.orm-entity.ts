@@ -52,4 +52,7 @@ export class PedidoItemOrmEntity {
 
   @Column({ name: 'para_llevar', type: 'boolean', default: false })
   paraLlevar: boolean;
+
+  @Column({ type: 'boolean', default: false })
+  servido: boolean;
 }

@@ -160,6 +160,21 @@ export class PedidosController {
     return this.despacharParcialUseCase.execute(id, dto.tipo);
   }
 
+  @Patch(':id/items/:itemId/servido')
+  async servirItem(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @Body() body?: { servido?: boolean },
+  ) {
+    const updated = await this.pedidoRepo.servirItem(
+      id,
+      itemId,
+      body?.servido ?? true,
+    );
+    this.notifier.notifyPedidoActualizado(updated);
+    return updated;
+  }
+
   @Patch(':id/entregar-parcial')
   async entregarParcial(
     @Param('id', ParseUUIDPipe) id: string,

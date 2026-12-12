@@ -11,6 +11,7 @@ interface PedidoCardProps {
   onDespachar: (id: string) => void;
   onDeshacerDespacho?: (pedido: Pedido) => void;
   onDespacharParcial?: (id: string, tipo: 'SOPA' | 'SEGUNDO') => void;
+  onServirItem?: (pedidoId: string, itemId: string, servido: boolean) => void;
   onEdit?: (pedido: Pedido) => void;
   onCancel?: (pedido: Pedido) => void;
   onReactivar?: (pedido: Pedido) => void;
@@ -76,6 +77,7 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
   onDespachar,
   onDeshacerDespacho,
   onDespacharParcial,
+  onServirItem,
   onEdit,
   onCancel,
   onReactivar,
@@ -110,14 +112,17 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
   const hasSegundos = pedido.items.some((i) => Boolean(i.segundoNombre));
   const sopasListas = Boolean(pedido.sopasServidas);
   const segundosListos = Boolean(pedido.segundosServidos);
-  const allDishesServed =
-    (!hasSopas || sopasListas) && (!hasSegundos || segundosListos);
+  const isItemServed = (it: Pedido['items'][number]) => {
+    if (pedido.estado === 'DESPACHADO') return true;
+    if (it.servido !== undefined) return Boolean(it.servido);
+    return (
+      (!it.sopaNombre || sopasListas) &&
+      (!it.segundoNombre || segundosListos) &&
+      Boolean(it.sopaNombre || it.segundoNombre)
+    );
+  };
   const filteredSectionServed =
-    dishFilter === 'SOPAS'
-      ? sopasListas
-      : dishFilter === 'SEGUNDOS'
-        ? segundosListos
-        : allDishesServed || pedido.estado === 'DESPACHADO';
+    visibleItems.every(isItemServed) || pedido.estado === 'DESPACHADO';
 
   return (
     <View style={[styles.card, filteredSectionServed && styles.cardServed]}>
@@ -178,10 +183,7 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
 
         <View style={styles.body}>
           {visibleItems.map((item, idx) => {
-            const itemServed =
-              (!item.sopaNombre || sopasListas) &&
-              (!item.segundoNombre || segundosListos) &&
-              Boolean(item.sopaNombre || item.segundoNombre);
+            const itemServed = isItemServed(item);
             return (
               <View
                 key={item.id ?? idx}
@@ -222,15 +224,30 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
                     <Text
                       style={[
                         styles.dishLine,
-                        sopasListas && styles.dishLineServed,
+                        itemServed && styles.dishLineServed,
                       ]}
                     >
                       Sopa: {item.sopaNombre}
                     </Text>
-                    {sopasListas && (
-                      <View style={styles.servedBadge}>
-                        <Text style={styles.servedBadgeText}>✓ Servida</Text>
-                      </View>
+                    {canDispatch && pedido.estado === 'PENDIENTE' && onServirItem && item.id ? (
+                      <TouchableOpacity
+                        style={itemServed ? styles.servedBadge : styles.servirItemBtn}
+                        onPress={() => onServirItem(pedido.id, item.id!, !itemServed)}
+                      >
+                        <Text
+                          style={
+                            itemServed ? styles.servedBadgeText : styles.servirItemBtnText
+                          }
+                        >
+                          {itemServed ? '✓ Servida' : 'Servir'}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : (
+                      itemServed && (
+                        <View style={styles.servedBadge}>
+                          <Text style={styles.servedBadgeText}>✓ Servida</Text>
+                        </View>
+                      )
                     )}
                   </View>
                 ) : null}
@@ -240,17 +257,32 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
                     <Text
                       style={[
                         styles.dishLine,
-                        segundosListos && styles.dishLineServed,
+                        itemServed && styles.dishLineServed,
                       ]}
                     >
                       Segundo: {item.segundoNombre}
                       {item.presa ? ` • ${item.presa}` : ''}
                       {item.guarnicion ? ` (${item.guarnicion.toLowerCase()})` : ' (normal)'}
                     </Text>
-                    {segundosListos && (
-                      <View style={styles.servedBadge}>
-                        <Text style={styles.servedBadgeText}>✓ Servido</Text>
-                      </View>
+                    {canDispatch && pedido.estado === 'PENDIENTE' && onServirItem && item.id ? (
+                      <TouchableOpacity
+                        style={itemServed ? styles.servedBadge : styles.servirItemBtn}
+                        onPress={() => onServirItem(pedido.id, item.id!, !itemServed)}
+                      >
+                        <Text
+                          style={
+                            itemServed ? styles.servedBadgeText : styles.servirItemBtnText
+                          }
+                        >
+                          {itemServed ? '✓ Servido' : 'Servir'}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : (
+                      itemServed && (
+                        <View style={styles.servedBadge}>
+                          <Text style={styles.servedBadgeText}>✓ Servido</Text>
+                        </View>
+                      )
                     )}
                   </View>
                 ) : null}
@@ -702,6 +734,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 8,
     opacity: 0.78,
+  },
+  servirItemBtn: {
+    backgroundColor: COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: COLORS.primaryBorder,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  servirItemBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.primaryDark,
   },
   paraLlevarBadge: {
     alignSelf: 'flex-start',

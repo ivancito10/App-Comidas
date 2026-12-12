@@ -174,6 +174,20 @@ export function useColaCocina(usuarioId?: string, aislarUsuario = false) {
     }
   };
 
+  const servirItem = async (pedidoId: string, itemId: string, servido = true) => {
+    setDispatchingId(pedidoId);
+    try {
+      const { data } = await apiClient.patch<Pedido>(
+        `/pedidos/${pedidoId}/items/${itemId}/servido`,
+        { servido },
+      );
+      setPedidos((prev) => prev.map((p) => (p.id === data.id ? data : p)));
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    } finally {
+      setDispatchingId(null);
+    }
+  };
+
   return {
     pedidos,
     loading,
@@ -185,6 +199,7 @@ export function useColaCocina(usuarioId?: string, aislarUsuario = false) {
     cancelarPedido,
     reactivarPedido,
     despacharParcial,
+    servirItem,
     entregarParcial,
     refreshCola: fetchCola,
   };

@@ -47,6 +47,7 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
         notas: item.notas ?? [],
         cantidad: item.cantidad,
         paraLlevar: Boolean(item.paraLlevar),
+        servido: Boolean(item.servido),
       })),
       row.vendedorNombre ?? null,
       Number(row.totalCalculado ?? 0),
@@ -481,6 +482,9 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
       { id },
       { estado: 'DESPACHADO', sopasServidas: true, segundosServidos: true },
     );
+    await this.dataSource
+      .getRepository(PedidoItemOrmEntity)
+      .update({ pedidoId: id }, { servido: true });
     const updated = await this.repo.findOneOrFail({
       where: { id },
       relations: ['items', 'items.sopa', 'items.segundo'],
@@ -499,8 +503,40 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
         segundosEntregados: false,
       },
     );
+    await this.dataSource
+      .getRepository(PedidoItemOrmEntity)
+      .update({ pedidoId: id }, { servido: false });
     const updated = await this.repo.findOneOrFail({
       where: { id },
+      relations: ['items', 'items.sopa', 'items.segundo'],
+    });
+    return this.toDomain(updated);
+  }
+
+  async servirItem(
+    pedidoId: string,
+    itemId: string,
+    servido = true,
+  ): Promise<Pedido> {
+    const itemRepo = this.dataSource.getRepository(PedidoItemOrmEntity);
+    await itemRepo.update({ id: itemId, pedidoId }, { servido });
+
+    const current = await this.repo.findOneOrFail({
+      where: { id: pedidoId },
+      relations: ['items', 'items.sopa', 'items.segundo'],
+    });
+
+    const sopaItems = (current.items ?? []).filter((i) => Boolean(i.sopaId));
+    const segundoItems = (current.items ?? []).filter((i) => Boolean(i.segundoId));
+    const sopasServidas =
+      sopaItems.length > 0 && sopaItems.every((i) => Boolean(i.servido));
+    const segundosServidos =
+      segundoItems.length > 0 && segundoItems.every((i) => Boolean(i.servido));
+
+    await this.repo.update({ id: pedidoId }, { sopasServidas, segundosServidos });
+
+    const updated = await this.repo.findOneOrFail({
+      where: { id: pedidoId },
       relations: ['items', 'items.sopa', 'items.segundo'],
     });
     return this.toDomain(updated);
@@ -543,6 +579,15 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
         segundosServidos: nextSegundos,
       },
     );
+
+    const targetIds = (current.items ?? [])
+      .filter((i) => (tipo === 'SOPA' ? Boolean(i.sopaId) : Boolean(i.segundoId)))
+      .map((i) => i.id);
+    if (targetIds.length > 0) {
+      await this.dataSource
+        .getRepository(PedidoItemOrmEntity)
+        .update(targetIds, { servido: true });
+    }
 
     const updated = await this.repo.findOneOrFail({
       where: { id },

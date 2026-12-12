@@ -14,6 +14,7 @@ export interface PedidoItem {
   notas: string[];
   cantidad: number;
   paraLlevar?: boolean;
+  servido?: boolean;
 }
 
 export class Pedido {

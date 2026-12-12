@@ -19,6 +19,7 @@ describe('CreatePedidoUseCase', () => {
       markDespachado: jest.fn(),
       deshacerDespacho: jest.fn(),
       despacharParcial: jest.fn(),
+      servirItem: jest.fn(),
       entregarParcial: jest.fn(),
       recogerPlatos: jest.fn(),
       marcarPlatosRecogidos: jest.fn(),

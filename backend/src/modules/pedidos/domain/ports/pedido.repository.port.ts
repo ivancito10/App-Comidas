@@ -54,6 +54,7 @@ export abstract class PedidoRepositoryPort {
   abstract markDespachado(id: string): Promise<Pedido>;
   abstract deshacerDespacho(id: string): Promise<Pedido>;
   abstract despacharParcial(id: string, tipo: 'SOPA' | 'SEGUNDO'): Promise<Pedido>;
+  abstract servirItem(pedidoId: string, itemId: string, servido?: boolean): Promise<Pedido>;
   abstract entregarParcial(id: string, tipo: 'SOPA' | 'SEGUNDO'): Promise<Pedido>;
   abstract cobrar(id: string, input: CobrarPedidoInput): Promise<Pedido>;
   abstract recogerPlatos(id: string, usuario: string): Promise<Pedido>;

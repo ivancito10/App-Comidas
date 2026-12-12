@@ -541,8 +541,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   qrImage: {
-    width: 200,
-    height: 200,
+    width: 260,
+    height: 260,
     borderRadius: 12,
   },
   qrHint: {

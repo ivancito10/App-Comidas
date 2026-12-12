@@ -38,6 +38,7 @@ interface OrderLine {
   presa: string | null;
   notas: string[];
   cantidad: number;
+  paraLlevar: boolean;
 }
 
 interface TomaPedidoScreenProps {
@@ -127,6 +128,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
           presa: null,
           notas: [...(item.notas ?? [])],
           cantidad: item.cantidad,
+          paraLlevar: Boolean(item.paraLlevar),
         });
       }
       if (item.segundoId) {
@@ -150,6 +152,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
           presa: item.presa ?? null,
           notas: [...(item.notas ?? [])],
           cantidad: item.cantidad,
+          paraLlevar: Boolean(item.paraLlevar),
         });
       }
     });
@@ -233,6 +236,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
         presa: firstAvailablePresa,
         notas: [],
         cantidad: 1,
+        paraLlevar: false,
       };
       setActiveLineKey(newLine.lineKey);
       return [...prev, newLine];
@@ -287,6 +291,14 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
   const updateLinePresa = (lineKey: string, presa: string | null) => {
     setLines((prev) =>
       prev.map((l) => (l.lineKey === lineKey ? { ...l, presa } : l)),
+    );
+  };
+
+  const toggleLineParaLlevar = (lineKey: string) => {
+    setLines((prev) =>
+      prev.map((l) =>
+        l.lineKey === lineKey ? { ...l, paraLlevar: !l.paraLlevar } : l,
+      ),
     );
   };
 
@@ -358,8 +370,9 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
           plato: l.plato,
           cantidad: l.cantidad,
         })),
+        modalidad,
       ),
-    [lines],
+    [lines, modalidad],
   );
   const totalCalculado = breakdown.total;
 
@@ -367,6 +380,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
     totalFinal: number;
     montoPagado: number | null;
     cambio: number | null;
+    metodoPago: 'EFECTIVO' | 'QR';
   }) => {
     if (lines.length === 0) {
       Alert.alert('Falta seleccionar', 'Elige al menos una sopa o un segundo.');
@@ -386,6 +400,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
         presa: l.tipo === 'SEGUNDO' ? l.presa : null,
         notas: mergedNotas,
         cantidad: l.cantidad,
+        paraLlevar: modalidad === 'LLEVAR' ? false : l.paraLlevar,
       };
     });
 
@@ -443,6 +458,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
       montoPagado: payment ? payment.montoPagado : null,
       cambio: payment ? payment.cambio : null,
       pagado: Boolean(payment),
+      metodoPago: payment ? payment.metodoPago : 'EFECTIVO',
       items: finalItems,
     });
 
@@ -584,6 +600,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
         <PlatoSelectorGrid
           sopas={sopasDisponibles}
           segundos={segundosDisponibles}
+          modalidad={modalidad}
           sopaCounts={sopaCounts}
           segundoCounts={segundoCounts}
           onIncrementSopa={(p) => incrementPlato(p, 'SOPA')}
@@ -629,6 +646,7 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
                         {l.tipo === 'SEGUNDO'
                           ? ` • ${l.guarnicion ? l.guarnicion.toLowerCase() : 'normal'}`
                           : ''}
+                        {modalidad !== 'LLEVAR' && l.paraLlevar ? ' • PARA LLEVAR' : ''}
                       </Text>
                       {l.notas.length > 0 && (
                         <Text style={styles.lineNotas}>{l.notas.join(' • ')}</Text>
@@ -722,6 +740,55 @@ export const TomaPedidoScreen: React.FC<TomaPedidoScreenProps> = ({
                       </TouchableOpacity>
                     );
                   })}
+                </View>
+              </View>
+            )}
+
+            {activeLine && modalidad !== 'LLEVAR' && (
+              <View style={styles.guarnicionBox}>
+                <Text style={styles.subLabel}>
+                  Entrega de: {activeLine.nombre}
+                </Text>
+                <View style={styles.guarnicionRow}>
+                  <TouchableOpacity
+                    style={[
+                      styles.guarnicionBtn,
+                      !activeLine.paraLlevar && styles.guarnicionBtnActive,
+                    ]}
+                    onPress={() => {
+                      if (activeLine.paraLlevar) toggleLineParaLlevar(activeLine.lineKey);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.guarnicionText,
+                        !activeLine.paraLlevar && styles.guarnicionTextActive,
+                      ]}
+                    >
+                      En mesa
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.guarnicionBtn,
+                      activeLine.paraLlevar && {
+                        backgroundColor: '#4338CA',
+                        borderColor: '#4338CA',
+                      },
+                    ]}
+                    onPress={() => {
+                      if (!activeLine.paraLlevar) toggleLineParaLlevar(activeLine.lineKey);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.guarnicionText,
+                        activeLine.paraLlevar && styles.guarnicionTextActive,
+                      ]}
+                    >
+                      Para llevar
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               </View>
             )}

@@ -17,7 +17,9 @@ describe('CreatePedidoUseCase', () => {
       findByDateRange: jest.fn(),
       findById: jest.fn(),
       markDespachado: jest.fn(),
+      deshacerDespacho: jest.fn(),
       despacharParcial: jest.fn(),
+      entregarParcial: jest.fn(),
       recogerPlatos: jest.fn(),
       marcarPlatosRecogidos: jest.fn(),
       updatePedido: jest.fn(),
@@ -71,6 +73,7 @@ describe('CreatePedidoUseCase', () => {
       montoPagado: null,
       cambio: null,
       pagado: false,
+      metodoPago: 'EFECTIVO',
       items: [
         {
           sopaId: 'sopa-1',
@@ -79,6 +82,7 @@ describe('CreatePedidoUseCase', () => {
           presa: null,
           notas: ['Sin llajwa'],
           cantidad: 1,
+          paraLlevar: false,
         },
       ],
     });

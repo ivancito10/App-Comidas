@@ -87,6 +87,7 @@ export class PedidosController {
         presa: item.segundoId && item.presa ? item.presa.trim() : null,
         notas: item.notas ?? [],
         cantidad: item.cantidad ?? 1,
+        paraLlevar: Boolean(item.paraLlevar),
       };
     });
 
@@ -144,12 +145,29 @@ export class PedidosController {
     return this.despacharPedidoUseCase.execute(id);
   }
 
+  @Patch(':id/deshacer-despacho')
+  async deshacerDespacho(@Param('id', ParseUUIDPipe) id: string) {
+    const updated = await this.pedidoRepo.deshacerDespacho(id);
+    this.notifier.notifyPedidoActualizado(updated);
+    return updated;
+  }
+
   @Patch(':id/despachar-parcial')
   despacharParcial(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: DespacharParcialDto,
   ) {
     return this.despacharParcialUseCase.execute(id, dto.tipo);
+  }
+
+  @Patch(':id/entregar-parcial')
+  async entregarParcial(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DespacharParcialDto,
+  ) {
+    const updated = await this.pedidoRepo.entregarParcial(id, dto.tipo);
+    this.notifier.notifyPedidoActualizado(updated);
+    return updated;
   }
 
   @Patch(':id/recoger-platos')
@@ -171,6 +189,7 @@ export class PedidosController {
       totalFinal: dto.totalFinal,
       montoPagado: dto.montoPagado ?? null,
       cambio: dto.cambio ?? null,
+      metodoPago: dto.metodoPago ?? 'EFECTIVO',
     });
     this.notifier.notifyPedidoActualizado(updated);
     return updated;

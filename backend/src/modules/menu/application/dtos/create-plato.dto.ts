@@ -49,6 +49,16 @@ export class CreatePlatoDto {
   precioSuelto?: number;
 
   @IsOptional()
+  @IsNumber()
+  @Min(0)
+  precioAlmuerzoFeria?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  precioSueltoFeria?: number | null;
+
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => PresaDto)
@@ -90,6 +100,16 @@ export class UpdatePlatoDto {
   precioSuelto?: number;
 
   @IsOptional()
+  @IsNumber()
+  @Min(0)
+  precioAlmuerzoFeria?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  precioSueltoFeria?: number | null;
+
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => PresaDto)
@@ -116,4 +136,14 @@ export class UpdatePreciosDto {
   @IsNumber()
   @Min(0)
   precioSuelto?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  precioAlmuerzoFeria?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  precioSueltoFeria?: number | null;
 }

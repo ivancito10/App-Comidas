@@ -1,4 +1,4 @@
-import { Pedido, Plato } from '../types/pedido.types';
+import { ModalidadPedido, Pedido, Plato } from '../types/pedido.types';
 
 export interface PricedLineInput {
   tipo: 'SOPA' | 'SEGUNDO';
@@ -22,7 +22,11 @@ export interface OrderBreakdown {
   items: BreakdownLine[];
 }
 
-export function calculateOrderBreakdown(lines: PricedLineInput[]): OrderBreakdown {
+export function calculateOrderBreakdown(
+  lines: PricedLineInput[],
+  modalidad: ModalidadPedido = 'MESA',
+): OrderBreakdown {
+  const isFeria = modalidad === 'FERIA';
   const sopas: Array<{ nombre: string; suelta: number }> = [];
   const segundos: Array<{ nombre: string; almuerzo: number; suelto: number }> = [];
 
@@ -31,13 +35,25 @@ export function calculateOrderBreakdown(lines: PricedLineInput[]): OrderBreakdow
       if (line.tipo === 'SOPA') {
         sopas.push({
           nombre: line.plato.nombre,
-          suelta: Number(line.plato.precioSuelto ?? 6),
+          suelta: Number(
+            isFeria
+              ? (line.plato.precioSueltoFeria ?? line.plato.precioSuelto ?? 6)
+              : (line.plato.precioSuelto ?? 6),
+          ),
         });
       } else {
         segundos.push({
           nombre: line.plato.nombre,
-          almuerzo: Number(line.plato.precioAlmuerzo ?? 15),
-          suelto: Number(line.plato.precioSuelto ?? 12),
+          almuerzo: Number(
+            isFeria
+              ? (line.plato.precioAlmuerzoFeria ?? line.plato.precioAlmuerzo ?? 15)
+              : (line.plato.precioAlmuerzo ?? 15),
+          ),
+          suelto: Number(
+            isFeria
+              ? (line.plato.precioSueltoFeria ?? line.plato.precioSuelto ?? 12)
+              : (line.plato.precioSuelto ?? 12),
+          ),
         });
       }
     }
@@ -156,9 +172,12 @@ export function calculatePedidoBreakdown(
     }
   }
 
-  return calculateOrderBreakdown(lines);
+  return calculateOrderBreakdown(lines, pedido.modalidad);
 }
 
-export function calculateOrderTotal(lines: PricedLineInput[]): number {
-  return calculateOrderBreakdown(lines).total;
+export function calculateOrderTotal(
+  lines: PricedLineInput[],
+  modalidad: ModalidadPedido = 'MESA',
+): number {
+  return calculateOrderBreakdown(lines, modalidad).total;
 }

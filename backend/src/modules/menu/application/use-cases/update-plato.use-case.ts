@@ -28,6 +28,12 @@ export class UpdatePlatoUseCase {
       ...(dto.precioSuelto !== undefined
         ? { precioSuelto: dto.precioSuelto }
         : {}),
+      ...(dto.precioAlmuerzoFeria !== undefined
+        ? { precioAlmuerzoFeria: dto.precioAlmuerzoFeria }
+        : {}),
+      ...(dto.precioSueltoFeria !== undefined
+        ? { precioSueltoFeria: dto.precioSueltoFeria }
+        : {}),
       ...(dto.presas !== undefined
         ? {
             presas: dto.presas.map((p) => ({

@@ -35,7 +35,14 @@ interface DespachoScreenProps {
   onEditPedido?: (pedido: Pedido) => void;
 }
 
-type CocinaTabFilter = DishFilter | 'DESPACHADOS' | 'CANCELADOS';
+function getTicketOrder(pedido: Pedido): number {
+  const digits = (pedido.ticketNumero ?? '').replace(/\D+/g, '');
+  if (!digits) return Number.MAX_SAFE_INTEGER;
+  const parsed = Number(digits);
+  return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
+}
+
+type CocinaTabFilter = DishFilter | 'ENTREGAS' | 'DESPACHADOS' | 'CANCELADOS';
 
 const DISH_TABS: Array<{
   key: CocinaTabFilter;
@@ -45,6 +52,7 @@ const DISH_TABS: Array<{
   { key: 'TODOS', label: 'Todos los platos', icon: 'layers-outline' },
   { key: 'SOPAS', label: 'Solo Sopas', icon: 'cafe-outline' },
   { key: 'SEGUNDOS', label: 'Solo Segundos', icon: 'restaurant-outline' },
+  { key: 'ENTREGAS', label: 'Entregas Feria', icon: 'bag-check-outline' },
   { key: 'DESPACHADOS', label: 'Despachados', icon: 'checkmark-done-outline' },
   { key: 'CANCELADOS', label: 'Cancelados', icon: 'close-circle-outline' },
 ];
@@ -64,9 +72,11 @@ export const DespachoScreen: React.FC<DespachoScreenProps> = ({
     setVoiceEnabled,
     dispatchingId,
     despacharPedido,
+    deshacerDespacho,
     cancelarPedido,
     reactivarPedido,
     despacharParcial,
+    entregarParcial,
     refreshCola,
   } = useColaCocina();
 
@@ -76,6 +86,12 @@ export const DespachoScreen: React.FC<DespachoScreenProps> = ({
         'No se pudo activar',
         err?.response?.data?.message || 'No se pudo activar el pedido.',
       );
+    });
+  };
+
+  const handleDeshacerDespacho = (pedido: Pedido) => {
+    deshacerDespacho(pedido.id).catch(() => {
+      Alert.alert('Error', 'No se pudo retroceder el pedido a pendiente.');
     });
   };
 
@@ -129,8 +145,25 @@ export const DespachoScreen: React.FC<DespachoScreenProps> = ({
 
   const filteredPedidos = useMemo(() => {
     const list = basePedidos.filter((p) => {
-      if (sourceFilter.kind === 'MESA' && p.modalidad !== 'MESA') return false;
-      if (sourceFilter.kind === 'LLEVAR' && p.modalidad !== 'LLEVAR') return false;
+      if (sourceFilter.kind === 'MESA') {
+        if (p.modalidad !== 'MESA') return false;
+        const hasMatchingEnMesa = p.items.some((it) => {
+          if (it.paraLlevar) return false;
+          if (dishFilter === 'SOPAS') return Boolean(it.sopaNombre);
+          if (dishFilter === 'SEGUNDOS') return Boolean(it.segundoNombre);
+          return true;
+        });
+        if (!hasMatchingEnMesa) return false;
+      }
+      if (sourceFilter.kind === 'LLEVAR' && p.modalidad !== 'LLEVAR') {
+        const hasMatchingParaLlevar = p.items.some((it) => {
+          if (!it.paraLlevar) return false;
+          if (dishFilter === 'SOPAS') return Boolean(it.sopaNombre);
+          if (dishFilter === 'SEGUNDOS') return Boolean(it.segundoNombre);
+          return true;
+        });
+        if (!hasMatchingParaLlevar) return false;
+      }
       if (sourceFilter.kind === 'FERIA' && p.modalidad !== 'FERIA') return false;
       if (
         sourceFilter.kind === 'VENDEDOR' &&
@@ -160,32 +193,110 @@ export const DespachoScreen: React.FC<DespachoScreenProps> = ({
       return true;
     });
 
-    // Mover tarjetas ya servidas parcialmente al final manteniendo pendientes arriba
+    // Mover tarjetas ya servidas al final manteniendo pendientes arriba
+    const isCardServed = (p: Pedido): boolean => {
+      if (dishFilter === 'SOPAS') return Boolean(p.sopasServidas);
+      if (dishFilter === 'SEGUNDOS') return Boolean(p.segundosServidos);
+      if (dishFilter === 'TODOS') {
+        const hasSopas = p.items.some((it) => Boolean(it.sopaNombre));
+        const hasSegundos = p.items.some((it) => Boolean(it.segundoNombre));
+        return (
+          (!hasSopas || Boolean(p.sopasServidas)) &&
+          (!hasSegundos || Boolean(p.segundosServidos))
+        );
+      }
+      return false;
+    };
+
     return [...list].sort((a, b) => {
-      const aServed =
-        (dishFilter === 'SOPAS' && Boolean(a.sopasServidas)) ||
-        (dishFilter === 'SEGUNDOS' && Boolean(a.segundosServidos));
-      const bServed =
-        (dishFilter === 'SOPAS' && Boolean(b.sopasServidas)) ||
-        (dishFilter === 'SEGUNDOS' && Boolean(b.segundosServidos));
-      if (aServed === bServed) return 0;
-      return aServed ? 1 : -1;
+      const aServed = isCardServed(a);
+      const bServed = isCardServed(b);
+      if (aServed !== bServed) return aServed ? 1 : -1;
+      const ticketDiff = getTicketOrder(a) - getTicketOrder(b);
+      if (ticketDiff !== 0) return ticketDiff;
+      return new Date(a.creadoEn).getTime() - new Date(b.creadoEn).getTime();
     });
   }, [basePedidos, sourceFilter, dishFilter]);
+
+  const entregasData = useMemo(() => {
+    const base = basePedidos
+      .filter((p) => {
+        if (p.estado === 'CANCELADO') return false;
+        if (p.modalidad !== 'FERIA') return false;
+        if (
+          sourceFilter.kind === 'VENDEDOR' &&
+          p.vendedorNombre !== sourceFilter.nombre
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const diff = getTicketOrder(a) - getTicketOrder(b);
+        if (diff !== 0) return diff;
+        return new Date(a.creadoEn).getTime() - new Date(b.creadoEn).getTime();
+      });
+
+    const listosParaEntregar = base.filter((p) => {
+      const hasSopas = p.items.some((i) => Boolean(i.sopaNombre));
+      const hasSegundos = p.items.some((i) => Boolean(i.segundoNombre));
+      const sopasListas = Boolean(p.sopasServidas) && !p.sopasEntregadas;
+      const segundosListos = Boolean(p.segundosServidos) && !p.segundosEntregados;
+      return (hasSopas && sopasListas) || (hasSegundos && segundosListos);
+    });
+
+    const faltaSegundo = base.filter((p) => {
+      const hasSopas = p.items.some((i) => Boolean(i.sopaNombre));
+      const hasSegundos = p.items.some((i) => Boolean(i.segundoNombre));
+      return (
+        hasSopas &&
+        Boolean(p.sopasEntregadas) &&
+        hasSegundos &&
+        !p.segundosEntregados
+      );
+    });
+
+    return { listosParaEntregar, faltaSegundo };
+  }, [basePedidos, sourceFilter]);
+
+  const handleEntregar = (id: string, tipo: 'SOPA' | 'SEGUNDO') => {
+    entregarParcial(id, tipo).catch(() => {
+      Alert.alert('Error', 'No se pudo marcar como entregado.');
+    });
+  };
+
+  const handleEntregarTodoLote = async () => {
+    for (const p of entregasData.listosParaEntregar) {
+      const hasSopas = p.items.some((i) => Boolean(i.sopaNombre));
+      const hasSegundos = p.items.some((i) => Boolean(i.segundoNombre));
+      if (hasSopas && p.sopasServidas && !p.sopasEntregadas) {
+        await entregarParcial(p.id, 'SOPA').catch(() => {});
+      }
+      if (hasSegundos && p.segundosServidos && !p.segundosEntregados) {
+        await entregarParcial(p.id, 'SEGUNDO').catch(() => {});
+      }
+    }
+  };
 
   return (
     <View style={styles.root}>
       <View style={styles.topBar}>
         <View style={styles.countWrap}>
           <View style={styles.countBadge}>
-            <Text style={styles.countBadgeText}>{filteredPedidos.length}</Text>
+            <Text style={styles.countBadgeText}>
+              {dishFilter === 'ENTREGAS'
+                ? entregasData.listosParaEntregar.length
+                : filteredPedidos.length}
+            </Text>
           </View>
           <Text style={styles.countText}>
-            {dishFilter === 'CANCELADOS'
-              ? 'Cancelados'
-              : dishFilter === 'DESPACHADOS'
-                ? 'Despachados'
-                : 'Pendientes'}
+            {dishFilter === 'ENTREGAS'
+              ? 'Listos para entregar'
+              : dishFilter === 'CANCELADOS'
+                ? 'Cancelados'
+                : dishFilter === 'DESPACHADOS'
+                  ? 'Despachados'
+                  : 'Pendientes'}
           </Text>
         </View>
 
@@ -368,6 +479,10 @@ export const DespachoScreen: React.FC<DespachoScreenProps> = ({
                   style={[styles.dishTabText, active && styles.dishTabTextActive]}
                 >
                   {tab.label}
+                  {tab.key === 'ENTREGAS' &&
+                  entregasData.listosParaEntregar.length > 0
+                    ? ` (${entregasData.listosParaEntregar.length})`
+                    : ''}
                 </Text>
               </TouchableOpacity>
             );
@@ -375,8 +490,168 @@ export const DespachoScreen: React.FC<DespachoScreenProps> = ({
         </ScrollView>
       </View>
 
-      <FlatList
-        style={styles.list}
+      {dishFilter === 'ENTREGAS' ? (
+        <ScrollView
+          style={styles.list}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={loading}
+              onRefresh={refreshCola}
+              tintColor={COLORS.primary}
+            />
+          }
+        >
+          <View style={styles.entregaHeaderRow}>
+            <Text style={styles.entregaSectionTitle}>
+              1. Listo para recoger y entregar ({entregasData.listosParaEntregar.length})
+            </Text>
+            {entregasData.listosParaEntregar.length > 0 && (
+              <TouchableOpacity
+                style={styles.entregaAllBtn}
+                onPress={() => void handleEntregarTodoLote()}
+              >
+                <Ionicons name="checkmark-done" size={14} color="#FFFFFF" />
+                <Text style={styles.entregaAllBtnText}>Todo entregado</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {entregasData.listosParaEntregar.length === 0 ? (
+            <View style={styles.entregaEmptyBox}>
+              <Text style={styles.entregaEmptyText}>
+                No hay platos servidos pendientes de entregar.
+              </Text>
+            </View>
+          ) : (
+            entregasData.listosParaEntregar.map((p) => {
+              const hasSopas = p.items.some((i) => Boolean(i.sopaNombre));
+              const hasSegundos = p.items.some((i) => Boolean(i.segundoNombre));
+              const sopaLista =
+                hasSopas && Boolean(p.sopasServidas) && !p.sopasEntregadas;
+              const segListo =
+                hasSegundos && Boolean(p.segundosServidos) && !p.segundosEntregados;
+              return (
+                <View key={p.id} style={styles.entregaCard}>
+                  <View style={styles.entregaCardTop}>
+                    <Text style={styles.entregaTicket}>
+                      {p.ticketNumero ? `Ticket ${p.ticketNumero}` : p.modalidad}
+                      {p.referencia ? ` • ${p.referencia}` : ''}
+                    </Text>
+                    {p.vendedorNombre && (
+                      <Text style={styles.entregaVendedor}>{p.vendedorNombre}</Text>
+                    )}
+                  </View>
+
+                  {sopaLista && (
+                    <View style={styles.entregaRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.entregaGroupLabel}>SOPAS LISTAS:</Text>
+                        {p.items
+                          .filter((i) => Boolean(i.sopaNombre))
+                          .map((i, idx) => (
+                            <Text key={idx} style={styles.entregaDishText}>
+                              • {i.cantidad}x {i.sopaNombre}
+                            </Text>
+                          ))}
+                      </View>
+                      <TouchableOpacity
+                        style={styles.entregaBtn}
+                        onPress={() => handleEntregar(p.id, 'SOPA')}
+                        disabled={dispatchingId === p.id}
+                      >
+                        <Text style={styles.entregaBtnText}>Sopa entregada</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  {segListo && (
+                    <View style={styles.entregaRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.entregaGroupLabel}>SEGUNDOS LISTOS:</Text>
+                        {p.items
+                          .filter((i) => Boolean(i.segundoNombre))
+                          .map((i, idx) => (
+                            <Text key={idx} style={styles.entregaDishText}>
+                              • {i.cantidad}x {i.segundoNombre}
+                              {i.presa ? ` (${i.presa})` : ''}
+                            </Text>
+                          ))}
+                      </View>
+                      <TouchableOpacity
+                        style={[styles.entregaBtn, { backgroundColor: COLORS.primary }]}
+                        onPress={() => handleEntregar(p.id, 'SEGUNDO')}
+                        disabled={dispatchingId === p.id}
+                      >
+                        <Text style={styles.entregaBtnText}>Segundo entregado</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              );
+            })
+          )}
+
+          <Text style={[styles.entregaSectionTitle, { marginTop: 18, marginBottom: 8 }]}>
+            2. Falta entregar Segundo (Sopa ya entregada) ({entregasData.faltaSegundo.length})
+          </Text>
+
+          {entregasData.faltaSegundo.length === 0 ? (
+            <View style={styles.entregaEmptyBox}>
+              <Text style={styles.entregaEmptyText}>
+                No hay pedidos esperando segundo tras entregar sopa.
+              </Text>
+            </View>
+          ) : (
+            entregasData.faltaSegundo.map((p) => (
+              <View key={p.id} style={styles.entregaCard}>
+                <View style={styles.entregaCardTop}>
+                  <Text style={styles.entregaTicket}>
+                    {p.ticketNumero ? `Ticket ${p.ticketNumero}` : p.modalidad}
+                    {p.referencia ? ` • ${p.referencia}` : ''}
+                  </Text>
+                  <View
+                    style={[
+                      styles.entregaStatusPill,
+                      {
+                        backgroundColor: p.segundosServidos
+                          ? COLORS.successSoft
+                          : COLORS.warningSoft,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.entregaStatusText,
+                        {
+                          color: p.segundosServidos
+                            ? COLORS.success
+                            : COLORS.warning,
+                        },
+                      ]}
+                    >
+                      {p.segundosServidos ? 'Listo en cocina' : 'En preparación'}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.entregaSubBadge}>✓ Sopa ya entregada</Text>
+                {p.items
+                  .filter((i) => Boolean(i.segundoNombre))
+                  .map((i, idx) => (
+                    <Text key={idx} style={styles.entregaDishText}>
+                      • Falta: {i.cantidad}x {i.segundoNombre}
+                      {i.presa ? ` (${i.presa})` : ''}
+                      {i.guarnicion ? ` • ${i.guarnicion.toLowerCase()}` : ''}
+                    </Text>
+                  ))}
+              </View>
+            ))
+          )}
+        </ScrollView>
+      ) : (
+        <FlatList
+          style={styles.list}
         key={`cols-${numColumns}`}
         numColumns={numColumns}
         columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
@@ -396,11 +671,14 @@ export const DespachoScreen: React.FC<DespachoScreenProps> = ({
             <PedidoCard
               pedido={item}
               onDespachar={despacharPedido}
+              onDeshacerDespacho={canDispatch ? handleDeshacerDespacho : undefined}
               onDespacharParcial={despacharParcial}
               onEdit={canManageOrders ? onEditPedido : undefined}
               onCancel={canManageOrders ? handleCancelarPedido : undefined}
               onReactivar={canManageOrders ? handleReactivarPedido : undefined}
               canDispatch={canDispatch}
+              onlyParaLlevar={sourceFilter.kind === 'LLEVAR'}
+              onlyEnMesa={sourceFilter.kind === 'MESA'}
               dispatching={dispatchingId === item.id}
               dishFilter={
                 dishFilter === 'DESPACHADOS' || dishFilter === 'CANCELADOS'
@@ -428,6 +706,7 @@ export const DespachoScreen: React.FC<DespachoScreenProps> = ({
           </View>
         }
       />
+      )}
     </View>
   );
 };
@@ -605,5 +884,120 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.textSecondary,
     textAlign: 'center',
+  },
+  entregaHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+    gap: 8,
+  },
+  entregaSectionTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: COLORS.text,
+    flex: 1,
+  },
+  entregaAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.success,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  entregaAllBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  entregaEmptyBox: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: 8,
+  },
+  entregaEmptyText: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    fontWeight: '600',
+  },
+  entregaCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: 10,
+    gap: 8,
+    ...CARD_SHADOW,
+  },
+  entregaCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  entregaTicket: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: COLORS.text,
+    flex: 1,
+  },
+  entregaVendedor: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.primaryDark,
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  entregaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FAF8F5',
+    borderRadius: 12,
+    padding: 10,
+  },
+  entregaGroupLabel: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.textSecondary,
+    marginBottom: 3,
+  },
+  entregaDishText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  entregaBtn: {
+    backgroundColor: COLORS.success,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  entregaBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  entregaStatusPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  entregaStatusText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  entregaSubBadge: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.success,
   },
 });

@@ -34,6 +34,12 @@ export class PlatoOrmEntity {
   @Column({ name: 'precio_suelto', type: 'double precision', default: 12 })
   precioSuelto: number;
 
+  @Column({ name: 'precio_almuerzo_feria', type: 'double precision', nullable: true, default: null })
+  precioAlmuerzoFeria: number | null;
+
+  @Column({ name: 'precio_suelto_feria', type: 'double precision', nullable: true, default: null })
+  precioSueltoFeria: number | null;
+
   @Column({ type: 'jsonb', default: () => "'[]'" })
   presas: PresaStock[];
 

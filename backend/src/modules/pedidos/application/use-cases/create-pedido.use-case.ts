@@ -32,6 +32,7 @@ export class CreatePedidoUseCase {
         presa,
         notas: item.notas ?? [],
         cantidad: item.cantidad ?? 1,
+        paraLlevar: Boolean(item.paraLlevar),
       };
     });
 
@@ -46,18 +47,31 @@ export class CreatePedidoUseCase {
 
     let totalCalculado = dto.totalCalculado;
     if (totalCalculado === undefined && this.menuRepo) {
+      const isFeria = dto.modalidad === 'FERIA';
       const sopasPrices: number[] = [];
       const segundosPrices: Array<{ almuerzo: number; suelto: number }> = [];
       for (const item of normalizedItems) {
         if (item.sopaId) {
           const sopa = await this.menuRepo.findById(item.sopaId);
-          const p = Number(sopa?.precioSuelto ?? 6);
+          const p = Number(
+            isFeria
+              ? (sopa?.precioSueltoFeria ?? sopa?.precioSuelto ?? 6)
+              : (sopa?.precioSuelto ?? 6),
+          );
           for (let i = 0; i < item.cantidad; i++) sopasPrices.push(p);
         }
         if (item.segundoId) {
           const seg = await this.menuRepo.findById(item.segundoId);
-          const almuerzo = Number(seg?.precioAlmuerzo ?? 15);
-          const suelto = Number(seg?.precioSuelto ?? 12);
+          const almuerzo = Number(
+            isFeria
+              ? (seg?.precioAlmuerzoFeria ?? seg?.precioAlmuerzo ?? 15)
+              : (seg?.precioAlmuerzo ?? 15),
+          );
+          const suelto = Number(
+            isFeria
+              ? (seg?.precioSueltoFeria ?? seg?.precioSuelto ?? 12)
+              : (seg?.precioSuelto ?? 12),
+          );
           for (let i = 0; i < item.cantidad; i++) {
             segundosPrices.push({ almuerzo, suelto });
           }
@@ -93,6 +107,7 @@ export class CreatePedidoUseCase {
       montoPagado: dto.montoPagado ?? null,
       cambio: dto.cambio ?? null,
       pagado: dto.pagado ?? false,
+      metodoPago: dto.metodoPago ?? 'EFECTIVO',
       items: normalizedItems,
     });
 

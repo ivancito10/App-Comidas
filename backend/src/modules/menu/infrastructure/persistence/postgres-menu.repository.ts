@@ -52,6 +52,12 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
       row.cantidadDisponible !== null && row.cantidadDisponible !== undefined
         ? Number(row.cantidadDisponible)
         : null,
+      row.precioAlmuerzoFeria !== null && row.precioAlmuerzoFeria !== undefined
+        ? Number(row.precioAlmuerzoFeria)
+        : null,
+      row.precioSueltoFeria !== null && row.precioSueltoFeria !== undefined
+        ? Number(row.precioSueltoFeria)
+        : null,
     );
   }
 
@@ -83,6 +89,8 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
     precioSuelto = 12,
     presas: PresaStock[] = [],
     cantidadDisponible: number | null = null,
+    precioAlmuerzoFeria: number | null = null,
+    precioSueltoFeria: number | null = null,
   ): Promise<Plato> {
     const entity = this.repo.create({
       nombre,
@@ -91,6 +99,8 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
       agotado: cantidadDisponible === 0,
       precioAlmuerzo,
       precioSuelto,
+      precioAlmuerzoFeria,
+      precioSueltoFeria,
       presas,
       cantidadDisponible,
     });
@@ -108,6 +118,12 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
       patch.precioAlmuerzo = input.precioAlmuerzo;
     }
     if (input.precioSuelto !== undefined) patch.precioSuelto = input.precioSuelto;
+    if (input.precioAlmuerzoFeria !== undefined) {
+      patch.precioAlmuerzoFeria = input.precioAlmuerzoFeria;
+    }
+    if (input.precioSueltoFeria !== undefined) {
+      patch.precioSueltoFeria = input.precioSueltoFeria;
+    }
     if (input.presas !== undefined) patch.presas = input.presas;
     if (input.cantidadDisponible !== undefined) {
       patch.cantidadDisponible = input.cantidadDisponible;
@@ -124,8 +140,15 @@ export class PostgresMenuRepository extends MenuRepositoryPort implements OnModu
     id: string,
     precioAlmuerzo?: number,
     precioSuelto?: number,
+    precioAlmuerzoFeria?: number | null,
+    precioSueltoFeria?: number | null,
   ): Promise<Plato> {
-    return this.updatePlato(id, { precioAlmuerzo, precioSuelto });
+    return this.updatePlato(id, {
+      precioAlmuerzo,
+      precioSuelto,
+      precioAlmuerzoFeria,
+      precioSueltoFeria,
+    });
   }
 
   async setAgotado(id: string, agotado: boolean): Promise<Plato> {

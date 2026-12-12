@@ -64,6 +64,8 @@ export class MenuController {
       id,
       dto.precioAlmuerzo,
       dto.precioSuelto,
+      dto.precioAlmuerzoFeria,
+      dto.precioSueltoFeria,
     );
     const menuHoy = await this.menuRepo.findMenuHoy();
     this.menuNotifier.notifyMenuActualizado(menuHoy);

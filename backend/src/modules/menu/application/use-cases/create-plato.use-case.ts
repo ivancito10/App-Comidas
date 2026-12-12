@@ -23,6 +23,8 @@ export class CreatePlatoUseCase {
       dto.precioSuelto ?? defaultSuelto,
       dto.presas ?? [],
       dto.cantidadDisponible ?? null,
+      dto.precioAlmuerzoFeria ?? null,
+      dto.precioSueltoFeria ?? null,
     );
     const menuHoy = await this.menuRepo.findMenuHoy();
     this.menuNotifier.notifyMenuActualizado(menuHoy);

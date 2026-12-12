@@ -13,7 +13,11 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { Guarnicion, ModalidadPedido } from '../../domain/entities/pedido.entity';
+import {
+  Guarnicion,
+  MetodoPago,
+  ModalidadPedido,
+} from '../../domain/entities/pedido.entity';
 
 export class CreatePedidoItemDto {
   @IsOptional()
@@ -42,6 +46,10 @@ export class CreatePedidoItemDto {
   @IsInt()
   @Min(1)
   cantidad?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  paraLlevar?: boolean;
 }
 
 export class CreatePedidoDto {
@@ -90,6 +98,10 @@ export class CreatePedidoDto {
   @IsBoolean()
   pagado?: boolean;
 
+  @IsOptional()
+  @IsIn(['EFECTIVO', 'QR'])
+  metodoPago?: MetodoPago;
+
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
@@ -110,6 +122,10 @@ export class CobrarPedidoDto {
   @IsOptional()
   @IsNumber()
   cambio?: number | null;
+
+  @IsOptional()
+  @IsIn(['EFECTIVO', 'QR'])
+  metodoPago?: MetodoPago;
 }
 
 export class RecogerPlatosDto {

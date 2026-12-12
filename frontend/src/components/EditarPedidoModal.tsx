@@ -32,6 +32,7 @@ interface EditLine {
   presa: string | null;
   notas: string[];
   cantidad: number;
+  paraLlevar: boolean;
 }
 
 interface EditarPedidoModalProps {
@@ -117,6 +118,7 @@ export const EditarPedidoModal: React.FC<EditarPedidoModalProps> = ({
           presa: null,
           notas: [...(item.notas ?? [])],
           cantidad: item.cantidad,
+          paraLlevar: Boolean(item.paraLlevar),
         });
       }
       if (item.segundoId) {
@@ -139,6 +141,7 @@ export const EditarPedidoModal: React.FC<EditarPedidoModalProps> = ({
           presa: item.presa ?? null,
           notas: [...(item.notas ?? [])],
           cantidad: item.cantidad,
+          paraLlevar: Boolean(item.paraLlevar),
         });
       }
     });
@@ -176,8 +179,9 @@ export const EditarPedidoModal: React.FC<EditarPedidoModalProps> = ({
           plato: l.plato,
           cantidad: l.cantidad,
         })),
+        modalidad,
       ),
-    [lines],
+    [lines, modalidad],
   );
 
   const allowedModalidades = useMemo(() => {
@@ -211,6 +215,7 @@ export const EditarPedidoModal: React.FC<EditarPedidoModalProps> = ({
       presa: plato.presas && plato.presas.length > 0 ? plato.presas[0].nombre : null,
       notas: [],
       cantidad: 1,
+      paraLlevar: false,
     };
     setLines((prev) => [...prev, next]);
     setActiveLineKey(lineKey);
@@ -229,6 +234,14 @@ export const EditarPedidoModal: React.FC<EditarPedidoModalProps> = ({
   const setGuarnicion = (lineKey: string, guarnicion: Guarnicion | null) => {
     setLines((prev) =>
       prev.map((l) => (l.lineKey === lineKey ? { ...l, guarnicion } : l)),
+    );
+  };
+
+  const toggleParaLlevar = (lineKey: string) => {
+    setLines((prev) =>
+      prev.map((l) =>
+        l.lineKey === lineKey ? { ...l, paraLlevar: !l.paraLlevar } : l,
+      ),
     );
   };
 
@@ -270,6 +283,7 @@ export const EditarPedidoModal: React.FC<EditarPedidoModalProps> = ({
         presa: l.tipo === 'SEGUNDO' ? l.presa : null,
         notas: l.notas,
         cantidad: l.cantidad,
+        paraLlevar: modalidad === 'LLEVAR' ? false : l.paraLlevar,
       }));
       const { data } = await apiClient.patch<Pedido>(`/pedidos/${pedido.id}`, {
         modalidad,
@@ -426,6 +440,30 @@ export const EditarPedidoModal: React.FC<EditarPedidoModalProps> = ({
                         </TouchableOpacity>
                       </View>
                     </View>
+
+                    {modalidad !== 'LLEVAR' && (
+                      <View style={styles.guarnRow}>
+                        <TouchableOpacity
+                          style={[
+                            styles.smallChip,
+                            line.paraLlevar && {
+                              backgroundColor: '#4338CA',
+                              borderColor: '#4338CA',
+                            },
+                          ]}
+                          onPress={() => toggleParaLlevar(line.lineKey)}
+                        >
+                          <Text
+                            style={[
+                              styles.smallChipText,
+                              line.paraLlevar && styles.chipTextActive,
+                            ]}
+                          >
+                            {line.paraLlevar ? '✓ Para llevar' : 'Para llevar'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
 
                     {line.tipo === 'SEGUNDO' && selected && (
                       <View style={styles.guarnRow}>

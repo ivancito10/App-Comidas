@@ -16,6 +16,8 @@ export class Plato {
     public readonly precioSuelto: number = 12,
     public readonly presas: PresaStock[] = [],
     public readonly cantidadDisponible: number | null = null,
+    public readonly precioAlmuerzoFeria: number | null = null,
+    public readonly precioSueltoFeria: number | null = null,
   ) {}
 
   isDisponibleParaVenta(): boolean {

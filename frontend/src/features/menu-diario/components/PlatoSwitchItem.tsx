@@ -57,10 +57,20 @@ export const PlatoSwitchItem: React.FC<PlatoSwitchItemProps> = ({
             <View style={styles.priceBadge}>
               <Text style={styles.priceText}>
                 {isSopa
-                  ? `Suelta: ${plato.precioSuelto ?? 6} Bs`
-                  : `C/sopa: ${plato.precioAlmuerzo ?? 15} Bs • Suelto: ${plato.precioSuelto ?? 12} Bs`}
+                  ? `Mesa/Llevar: ${plato.precioSuelto ?? 6} Bs`
+                  : `Mesa/Llevar: ${plato.precioAlmuerzo ?? 15}/${plato.precioSuelto ?? 12} Bs`}
               </Text>
             </View>
+            {(plato.precioAlmuerzoFeria !== null && plato.precioAlmuerzoFeria !== undefined) ||
+            (plato.precioSueltoFeria !== null && plato.precioSueltoFeria !== undefined) ? (
+              <View style={[styles.priceBadge, { backgroundColor: '#ECFDF5' }]}>
+                <Text style={[styles.priceText, { color: '#047857' }]}>
+                  {isSopa
+                    ? `Feria: ${plato.precioSueltoFeria ?? plato.precioSuelto ?? 6} Bs`
+                    : `Feria: ${plato.precioAlmuerzoFeria ?? plato.precioAlmuerzo ?? 15}/${plato.precioSueltoFeria ?? plato.precioSuelto ?? 12} Bs`}
+                </Text>
+              </View>
+            ) : null}
             <TouchableOpacity
               style={styles.editPill}
               onPress={() => onEdit(plato)}

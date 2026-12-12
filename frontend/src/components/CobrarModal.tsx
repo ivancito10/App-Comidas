@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Image,
   Modal,
   ScrollView,
   StyleSheet,
@@ -10,7 +11,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CARD_SHADOW, COLORS, SOFT_SHADOW } from '../theme/theme';
+import { MetodoPago } from '../types/pedido.types';
 import { OrderBreakdown } from '../utils/pricing';
+
+const QR_YAPE_IMAGE = require('../../assets/qr-yape.png');
 
 interface CobrarModalProps {
   visible: boolean;
@@ -26,6 +30,7 @@ interface CobrarModalProps {
     totalFinal: number;
     montoPagado: number | null;
     cambio: number | null;
+    metodoPago: MetodoPago;
   }) => void;
 }
 
@@ -42,11 +47,13 @@ export const CobrarModal: React.FC<CobrarModalProps> = ({
 }) => {
   const [precioFinalInput, setPrecioFinalInput] = useState('');
   const [pagaConInput, setPagaConInput] = useState('');
+  const [metodoPago, setMetodoPago] = useState<MetodoPago>('EFECTIVO');
 
   useEffect(() => {
     if (visible) {
       setPrecioFinalInput(String(totalCalculado));
       setPagaConInput(String(totalCalculado));
+      setMetodoPago('EFECTIVO');
     }
   }, [visible, totalCalculado]);
 
@@ -136,59 +143,132 @@ export const CobrarModal: React.FC<CobrarModalProps> = ({
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Con cuánto paga (Bs)</Text>
-            <View style={styles.billsRow}>
+            <Text style={styles.label}>Método de pago</Text>
+            <View style={styles.methodRow}>
               <TouchableOpacity
-                style={styles.billChip}
-                onPress={() => setPagaConInput(String(totalFinal))}
+                style={[
+                  styles.methodBtn,
+                  metodoPago === 'EFECTIVO' && styles.methodBtnActive,
+                ]}
+                onPress={() => setMetodoPago('EFECTIVO')}
               >
-                <Text style={styles.billChipText}>Exacto</Text>
-              </TouchableOpacity>
-              {QUICK_BILLS.map((bill) => (
-                <TouchableOpacity
-                  key={bill}
-                  style={styles.billChip}
-                  onPress={() => setPagaConInput(String(bill))}
+                <Ionicons
+                  name="cash-outline"
+                  size={16}
+                  color={metodoPago === 'EFECTIVO' ? '#FFFFFF' : COLORS.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.methodText,
+                    metodoPago === 'EFECTIVO' && styles.methodTextActive,
+                  ]}
                 >
-                  <Text style={styles.billChipText}>{bill} Bs</Text>
-                </TouchableOpacity>
-              ))}
+                  Efectivo
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.methodBtn,
+                  metodoPago === 'QR' && styles.methodBtnQrActive,
+                ]}
+                onPress={() => setMetodoPago('QR')}
+              >
+                <Ionicons
+                  name="qr-code-outline"
+                  size={16}
+                  color={metodoPago === 'QR' ? '#FFFFFF' : COLORS.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.methodText,
+                    metodoPago === 'QR' && styles.methodTextActive,
+                  ]}
+                >
+                  QR
+                </Text>
+              </TouchableOpacity>
             </View>
-            <TextInput
-              style={styles.input}
-              value={pagaConInput}
-              onChangeText={setPagaConInput}
-              keyboardType="numeric"
-              placeholder="Monto recibido"
-            />
           </View>
 
-          {cambio !== null && (
-            <View
-              style={[
-                styles.cambioBox,
-                {
-                  backgroundColor:
-                    cambio >= 0 ? COLORS.successSoft : COLORS.dangerSoft,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.cambioLabel,
-                  { color: cambio >= 0 ? COLORS.success : COLORS.danger },
-                ]}
-              >
-                {cambio >= 0 ? 'Cambio a devolver:' : 'Falta por pagar:'}
-              </Text>
-              <Text
-                style={[
-                  styles.cambioValue,
-                  { color: cambio >= 0 ? COLORS.success : COLORS.danger },
-                ]}
-              >
-                {Math.abs(cambio)} Bs
-              </Text>
+          {metodoPago === 'EFECTIVO' ? (
+            <>
+              <View style={styles.field}>
+                <Text style={styles.label}>Con cuánto paga (Bs)</Text>
+                <View style={styles.billsRow}>
+                  <TouchableOpacity
+                    style={styles.billChip}
+                    onPress={() => setPagaConInput(String(totalFinal))}
+                  >
+                    <Text style={styles.billChipText}>Exacto</Text>
+                  </TouchableOpacity>
+                  {QUICK_BILLS.map((bill) => (
+                    <TouchableOpacity
+                      key={bill}
+                      style={styles.billChip}
+                      onPress={() => setPagaConInput(String(bill))}
+                    >
+                      <Text style={styles.billChipText}>{bill} Bs</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TextInput
+                  style={styles.input}
+                  value={pagaConInput}
+                  onChangeText={setPagaConInput}
+                  keyboardType="numeric"
+                  placeholder="Monto recibido"
+                />
+              </View>
+
+              {cambio !== null && (
+                <View
+                  style={[
+                    styles.cambioBox,
+                    {
+                      backgroundColor:
+                        cambio >= 0 ? COLORS.successSoft : COLORS.dangerSoft,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.cambioLabel,
+                      { color: cambio >= 0 ? COLORS.success : COLORS.danger },
+                    ]}
+                  >
+                    {cambio >= 0 ? 'Cambio a devolver:' : 'Falta por pagar:'}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.cambioValue,
+                      { color: cambio >= 0 ? COLORS.success : COLORS.danger },
+                    ]}
+                  >
+                    {Math.abs(cambio)} Bs
+                  </Text>
+                </View>
+              )}
+            </>
+          ) : (
+            <View style={styles.qrSection}>
+              <View style={[styles.cambioBox, { backgroundColor: '#EEF2FF', width: '100%' }]}>
+                <Text style={[styles.cambioLabel, { color: '#4338CA' }]}>
+                  Pago exacto por QR:
+                </Text>
+                <Text style={[styles.cambioValue, { color: '#4338CA' }]}>
+                  {totalFinal} Bs
+                </Text>
+              </View>
+              <View style={styles.qrImageCard}>
+                <Image
+                  source={QR_YAPE_IMAGE}
+                  style={styles.qrImage}
+                  resizeMode="contain"
+                />
+                <Text style={styles.qrHint}>
+                  Escanea este QR de Yape para pagar {totalFinal} Bs
+                </Text>
+              </View>
             </View>
           )}
 
@@ -201,8 +281,14 @@ export const CobrarModal: React.FC<CobrarModalProps> = ({
               onPress={() =>
                 onConfirm({
                   totalFinal,
-                  montoPagado,
-                  cambio: cambio !== null && cambio >= 0 ? cambio : 0,
+                  montoPagado: metodoPago === 'QR' ? totalFinal : montoPagado,
+                  cambio:
+                    metodoPago === 'QR'
+                      ? 0
+                      : cambio !== null && cambio >= 0
+                        ? cambio
+                        : 0,
+                  metodoPago,
                 })
               }
             >
@@ -407,5 +493,62 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '800',
+  },
+  methodRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  methodBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surfaceMuted,
+  },
+  methodBtnActive: {
+    backgroundColor: COLORS.success,
+    borderColor: COLORS.success,
+  },
+  methodBtnQrActive: {
+    backgroundColor: '#4338CA',
+    borderColor: '#4338CA',
+  },
+  methodText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+  },
+  methodTextActive: {
+    color: '#FFFFFF',
+  },
+  qrSection: {
+    alignItems: 'center',
+    gap: 10,
+  },
+  qrImageCard: {
+    width: '100%',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    padding: 10,
+    gap: 6,
+  },
+  qrImage: {
+    width: 200,
+    height: 200,
+    borderRadius: 12,
+  },
+  qrHint: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#4338CA',
+    textAlign: 'center',
   },
 });

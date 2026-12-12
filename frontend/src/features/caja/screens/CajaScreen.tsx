@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  Image,
+  Modal,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -13,7 +15,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { apiClient } from '../../../core/api/axios.client';
 import { socketService } from '../../../core/socket/socket.service';
-import { Pedido, Plato } from '../../../types/pedido.types';
+import { MetodoPago, Pedido, Plato } from '../../../types/pedido.types';
 import { CobrarModal } from '../../../components/CobrarModal';
 import {
   calculatePedidoBreakdown,
@@ -21,13 +23,23 @@ import {
 } from '../../../utils/pricing';
 import { CARD_SHADOW, COLORS } from '../../../theme/theme';
 
+const QR_YAPE_IMAGE = require('../../../../assets/qr-yape.png');
+
 type CajaFilter =
   | { kind: 'TODOS' }
   | { kind: 'MESA' }
   | { kind: 'LLEVAR' }
+  | { kind: 'MESA_LLEVAR' }
   | { kind: 'VENDEDOR'; nombre: string };
 
 type DatePreset = 'HOY' | 'AYER' | 'MES' | 'RANGO';
+
+function getTicketOrder(pedido: Pedido): number {
+  const digits = (pedido.ticketNumero ?? '').replace(/\D+/g, '');
+  if (!digits) return Number.MAX_SAFE_INTEGER;
+  const parsed = Number(digits);
+  return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
+}
 
 function toYmd(d: Date): string {
   const y = d.getFullYear();
@@ -57,6 +69,8 @@ export const CajaScreen: React.FC<{
     breakdown: OrderBreakdown;
   } | null>(null);
   const [filter, setFilter] = useState<CajaFilter>({ kind: 'TODOS' });
+  const [paymentFilter, setPaymentFilter] = useState<'TODOS' | MetodoPago>('TODOS');
+  const [qrModalOpen, setQrModalOpen] = useState(false);
   const [datePreset, setDatePreset] = useState<DatePreset>('HOY');
   const [desdeInput, setDesdeInput] = useState(() => toYmd(new Date()));
   const [hastaInput, setHastaInput] = useState(() => toYmd(new Date()));
@@ -152,13 +166,32 @@ export const CajaScreen: React.FC<{
   }, [pedidosHoy]);
 
   const filteredPedidos = useMemo(() => {
-    return pedidosHoy.filter((p) => {
-      if (filter.kind === 'MESA') return p.modalidad === 'MESA';
-      if (filter.kind === 'LLEVAR') return p.modalidad === 'LLEVAR';
-      if (filter.kind === 'VENDEDOR') return p.vendedorNombre === filter.nombre;
+    const list = pedidosHoy.filter((p) => {
+      if (filter.kind === 'MESA' && p.modalidad !== 'MESA') return false;
+      if (filter.kind === 'LLEVAR' && p.modalidad !== 'LLEVAR') return false;
+      if (
+        filter.kind === 'MESA_LLEVAR' &&
+        p.modalidad !== 'MESA' &&
+        p.modalidad !== 'LLEVAR'
+      ) {
+        return false;
+      }
+      if (filter.kind === 'VENDEDOR' && p.vendedorNombre !== filter.nombre) {
+        return false;
+      }
+      if (paymentFilter === 'EFECTIVO') {
+        if (!p.pagado || (p.metodoPago ?? 'EFECTIVO') !== 'EFECTIVO') return false;
+      } else if (paymentFilter === 'QR') {
+        if (!p.pagado || p.metodoPago !== 'QR') return false;
+      }
       return true;
     });
-  }, [pedidosHoy, filter]);
+    return [...list].sort((a, b) => {
+      const ticketDiff = getTicketOrder(a) - getTicketOrder(b);
+      if (ticketDiff !== 0) return ticketDiff;
+      return new Date(a.creadoEn).getTime() - new Date(b.creadoEn).getTime();
+    });
+  }, [pedidosHoy, filter, paymentFilter]);
 
   const pedidoRows = useMemo(() => {
     return filteredPedidos.map((p) => {
@@ -172,14 +205,21 @@ export const CajaScreen: React.FC<{
   const stats = useMemo(() => {
     let totalVendido = 0;
     let totalCobrado = 0;
+    let totalEfectivo = 0;
+    let totalQr = 0;
     let totalPorCobrar = 0;
     let totalPlatos = 0;
     const platosMap: Record<string, number> = {};
 
     for (const { pedido: p, monto } of pedidoRows) {
       totalVendido += monto;
-      if (p.pagado) totalCobrado += monto;
-      else totalPorCobrar += monto;
+      if (p.pagado) {
+        totalCobrado += monto;
+        if (p.metodoPago === 'QR') totalQr += monto;
+        else totalEfectivo += monto;
+      } else {
+        totalPorCobrar += monto;
+      }
 
       for (const it of p.items) {
         if (it.sopaNombre) {
@@ -198,6 +238,8 @@ export const CajaScreen: React.FC<{
     return {
       totalVendido,
       totalCobrado,
+      totalEfectivo,
+      totalQr,
       totalPorCobrar,
       totalPlatos,
       platosList,
@@ -208,6 +250,7 @@ export const CajaScreen: React.FC<{
     totalFinal: number;
     montoPagado: number | null;
     cambio: number | null;
+    metodoPago: MetodoPago;
   }) => {
     if (!selectedPedido) return;
     try {
@@ -247,7 +290,9 @@ export const CajaScreen: React.FC<{
         ? `TOTAL MESA (${periodLabel})`
         : filter.kind === 'LLEVAR'
           ? `TOTAL PARA LLEVAR (${periodLabel})`
-          : `TOTAL ${filter.nombre.toUpperCase()} (${periodLabel})`;
+          : filter.kind === 'MESA_LLEVAR'
+            ? `TOTAL MESA + LLEVAR (${periodLabel})`
+            : `TOTAL ${filter.nombre.toUpperCase()} (${periodLabel})`;
 
   return (
     <ScrollView
@@ -385,6 +430,33 @@ export const CajaScreen: React.FC<{
           </Text>
         </TouchableOpacity>
 
+        {!aislarUsuario && (
+          <TouchableOpacity
+            style={[
+              styles.filterChip,
+              filter.kind === 'MESA_LLEVAR' && {
+                backgroundColor: COLORS.text,
+                borderColor: COLORS.text,
+              },
+            ]}
+            onPress={() => setFilter({ kind: 'MESA_LLEVAR' })}
+          >
+            <Ionicons
+              name="layers-outline"
+              size={13}
+              color={filter.kind === 'MESA_LLEVAR' ? '#FFFFFF' : COLORS.text}
+            />
+            <Text
+              style={[
+                styles.filterChipText,
+                filter.kind === 'MESA_LLEVAR' && styles.filterChipTextActive,
+              ]}
+            >
+              Mesa + Llevar
+            </Text>
+          </TouchableOpacity>
+        )}
+
         {vendedores.map((nombre) => {
           const active =
             filter.kind === 'VENDEDOR' && filter.nombre === nombre;
@@ -418,6 +490,63 @@ export const CajaScreen: React.FC<{
         })}
       </ScrollView>
 
+      {/* Filtro por método de pago: Todos | Efectivo | QR */}
+      <View style={styles.paymentFilterRow}>
+        {(
+          [
+            { key: 'TODOS', label: 'Todos los pagos', icon: 'wallet-outline' },
+            { key: 'EFECTIVO', label: 'Efectivo', icon: 'cash-outline' },
+            { key: 'QR', label: 'QR', icon: 'qr-code-outline' },
+          ] as Array<{
+            key: 'TODOS' | MetodoPago;
+            label: string;
+            icon: keyof typeof Ionicons.glyphMap;
+          }>
+        ).map((pm) => {
+          const active = paymentFilter === pm.key;
+          return (
+            <TouchableOpacity
+              key={pm.key}
+              style={[
+                styles.filterChip,
+                active && {
+                  backgroundColor: pm.key === 'QR' ? '#4338CA' : COLORS.text,
+                  borderColor: pm.key === 'QR' ? '#4338CA' : COLORS.text,
+                },
+              ]}
+              onPress={() => setPaymentFilter(pm.key)}
+            >
+              <Ionicons
+                name={pm.icon}
+                size={13}
+                color={active ? '#FFFFFF' : COLORS.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.filterChipText,
+                  active && styles.filterChipTextActive,
+                ]}
+              >
+                {pm.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+
+        <TouchableOpacity
+          style={[
+            styles.filterChip,
+            { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' },
+          ]}
+          onPress={() => setQrModalOpen(true)}
+        >
+          <Ionicons name="qr-code" size={14} color="#4338CA" />
+          <Text style={[styles.filterChipText, { color: '#4338CA' }]}>
+            Ver QR Yape
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       {/* KPIs principales */}
       <View style={styles.heroSummary}>
         <View style={styles.heroLeft}>
@@ -437,6 +566,9 @@ export const CajaScreen: React.FC<{
           <Text style={[styles.kpiLabel, { color: COLORS.success }]}>Cobrado</Text>
           <Text style={[styles.kpiVal, { color: COLORS.success }]}>
             {stats.totalCobrado} Bs
+          </Text>
+          <Text style={styles.kpiSplitText}>
+            Efectivo: {stats.totalEfectivo} Bs • QR: {stats.totalQr} Bs
           </Text>
         </View>
         <View style={[styles.kpiCard, { backgroundColor: COLORS.warningSoft }]}>
@@ -517,7 +649,9 @@ export const CajaScreen: React.FC<{
                       { color: p.pagado ? COLORS.success : COLORS.warning },
                     ]}
                   >
-                    {p.pagado ? 'Pagado' : 'Por cobrar'}
+                    {p.pagado
+                      ? `Pagado • ${p.metodoPago === 'QR' ? 'QR' : 'Efectivo'}`
+                      : 'Por cobrar'}
                   </Text>
                 </View>
                 {p.modalidad === 'FERIA' && <View style={[styles.statusPill, { marginTop: 5, backgroundColor: p.platosRecogidos ? COLORS.successSoft : COLORS.warningSoft }]}>
@@ -592,6 +726,35 @@ export const CajaScreen: React.FC<{
         onClose={() => setSelectedPedido(null)}
         onConfirm={handleConfirmCobro}
       />
+
+      <Modal
+        visible={qrModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setQrModalOpen(false)}
+      >
+        <View style={styles.qrOverlay}>
+          <View style={styles.qrModalCard}>
+            <View style={styles.qrModalHeader}>
+              <Text style={styles.qrModalTitle}>QR Yape para Cobrar</Text>
+              <TouchableOpacity onPress={() => setQrModalOpen(false)}>
+                <Ionicons name="close" size={22} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <Image
+              source={QR_YAPE_IMAGE}
+              style={styles.qrModalImage}
+              resizeMode="contain"
+            />
+            <TouchableOpacity
+              style={styles.qrCloseBtn}
+              onPress={() => setQrModalOpen(false)}
+            >
+              <Text style={styles.qrCloseBtnText}>Cerrar</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 };
@@ -902,4 +1065,61 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.success, paddingVertical: 11, borderRadius: 12,
   },
   recogerPlatosText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
+  paymentFilterRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+    flexWrap: 'wrap',
+  },
+  kpiSplitText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.success,
+    marginTop: 4,
+  },
+  qrOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(17, 24, 39, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  qrModalCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 18,
+    alignItems: 'center',
+    gap: 14,
+    ...CARD_SHADOW,
+  },
+  qrModalHeader: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  qrModalTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: COLORS.text,
+  },
+  qrModalImage: {
+    width: 260,
+    height: 260,
+    borderRadius: 14,
+  },
+  qrCloseBtn: {
+    width: '100%',
+    backgroundColor: COLORS.primary,
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  qrCloseBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
 });

@@ -28,6 +28,8 @@ export const ConfigurarMenuScreen: React.FC = () => {
   const [nuevoTipo, setNuevoTipo] = useState<TipoPlato>('SEGUNDO');
   const [precioAlmuerzo, setPrecioAlmuerzo] = useState('15');
   const [precioSuelto, setPrecioSuelto] = useState('12');
+  const [precioAlmuerzoFeria, setPrecioAlmuerzoFeria] = useState('');
+  const [precioSueltoFeria, setPrecioSueltoFeria] = useState('');
   const [nuevaCantidad, setNuevaCantidad] = useState('');
 
   // Modal edición completa
@@ -36,6 +38,8 @@ export const ConfigurarMenuScreen: React.FC = () => {
   const [editTipo, setEditTipo] = useState<TipoPlato>('SEGUNDO');
   const [editPrecioAlmuerzo, setEditPrecioAlmuerzo] = useState('15');
   const [editPrecioSuelto, setEditPrecioSuelto] = useState('12');
+  const [editPrecioAlmuerzoFeria, setEditPrecioAlmuerzoFeria] = useState('');
+  const [editPrecioSueltoFeria, setEditPrecioSueltoFeria] = useState('');
   const [editCantidad, setEditCantidad] = useState('');
   const [editPresas, setEditPresas] = useState<PresaStock[]>([]);
   const [newPresaNombre, setNewPresaNombre] = useState('');
@@ -96,6 +100,16 @@ export const ConfigurarMenuScreen: React.FC = () => {
     setEditPrecioAlmuerzo(String(plato.precioAlmuerzo ?? 15));
     setEditPrecioSuelto(
       String(plato.precioSuelto ?? (plato.tipo === 'SOPA' ? 6 : 12)),
+    );
+    setEditPrecioAlmuerzoFeria(
+      plato.precioAlmuerzoFeria !== null && plato.precioAlmuerzoFeria !== undefined
+        ? String(plato.precioAlmuerzoFeria)
+        : '',
+    );
+    setEditPrecioSueltoFeria(
+      plato.precioSueltoFeria !== null && plato.precioSueltoFeria !== undefined
+        ? String(plato.precioSueltoFeria)
+        : '',
     );
     setEditCantidad(
       plato.cantidadDisponible !== null && plato.cantidadDisponible !== undefined
@@ -158,6 +172,14 @@ export const ConfigurarMenuScreen: React.FC = () => {
           tipo: editTipo,
           precioAlmuerzo: editTipo === 'SOPA' ? 0 : Number(editPrecioAlmuerzo) || 0,
           precioSuelto: Number(editPrecioSuelto) || 0,
+          precioAlmuerzoFeria:
+            editTipo === 'SOPA' || editPrecioAlmuerzoFeria.trim() === ''
+              ? null
+              : Number(editPrecioAlmuerzoFeria) || 0,
+          precioSueltoFeria:
+            editPrecioSueltoFeria.trim() === ''
+              ? null
+              : Number(editPrecioSueltoFeria) || 0,
           cantidadDisponible: parsedQty,
           presas: editTipo === 'SEGUNDO' ? editPresas : [],
         },
@@ -184,10 +206,18 @@ export const ConfigurarMenuScreen: React.FC = () => {
         activoHoy: true,
         precioAlmuerzo: nuevoTipo === 'SOPA' ? 0 : Number(precioAlmuerzo) || 15,
         precioSuelto: Number(precioSuelto) || (nuevoTipo === 'SOPA' ? 6 : 12),
+        precioAlmuerzoFeria:
+          nuevoTipo === 'SOPA' || precioAlmuerzoFeria.trim() === ''
+            ? null
+            : Number(precioAlmuerzoFeria) || 0,
+        precioSueltoFeria:
+          precioSueltoFeria.trim() === '' ? null : Number(precioSueltoFeria) || 0,
         cantidadDisponible: parsedQty,
       });
       setCatalogo((prev) => [...prev, data]);
       setNuevoNombre('');
+      setPrecioAlmuerzoFeria('');
+      setPrecioSueltoFeria('');
       setNuevaCantidad('');
     } catch {
       Alert.alert('Error', 'No se pudo agregar el plato.');
@@ -260,7 +290,7 @@ export const ConfigurarMenuScreen: React.FC = () => {
         <View style={styles.priceInputsRow}>
           {nuevoTipo === 'SEGUNDO' && (
             <View style={styles.priceField}>
-              <Text style={styles.priceLabel}>Precio con sopa (Bs)</Text>
+              <Text style={styles.priceLabel}>Mesa/Llevar C/sopa</Text>
               <TextInput
                 style={styles.priceInput}
                 value={precioAlmuerzo}
@@ -272,7 +302,7 @@ export const ConfigurarMenuScreen: React.FC = () => {
           )}
           <View style={styles.priceField}>
             <Text style={styles.priceLabel}>
-              {nuevoTipo === 'SOPA' ? 'Sopa suelta (Bs)' : 'Segundo suelto (Bs)'}
+              {nuevoTipo === 'SOPA' ? 'Mesa/Llevar Suelta' : 'Mesa/Llevar Suelto'}
             </Text>
             <TextInput
               style={styles.priceInput}
@@ -290,6 +320,35 @@ export const ConfigurarMenuScreen: React.FC = () => {
               onChangeText={setNuevaCantidad}
               keyboardType="numeric"
               placeholder="Ilimitado"
+              placeholderTextColor={COLORS.textMuted}
+            />
+          </View>
+        </View>
+
+        <View style={styles.priceInputsRow}>
+          {nuevoTipo === 'SEGUNDO' && (
+            <View style={styles.priceField}>
+              <Text style={styles.priceLabel}>Feria C/sopa (opcional)</Text>
+              <TextInput
+                style={styles.priceInput}
+                value={precioAlmuerzoFeria}
+                onChangeText={setPrecioAlmuerzoFeria}
+                keyboardType="numeric"
+                placeholder={precioAlmuerzo || '15'}
+                placeholderTextColor={COLORS.textMuted}
+              />
+            </View>
+          )}
+          <View style={styles.priceField}>
+            <Text style={styles.priceLabel}>
+              {nuevoTipo === 'SOPA' ? 'Feria Suelta (opcional)' : 'Feria Suelto (opcional)'}
+            </Text>
+            <TextInput
+              style={styles.priceInput}
+              value={precioSueltoFeria}
+              onChangeText={setPrecioSueltoFeria}
+              keyboardType="numeric"
+              placeholder={precioSuelto || (nuevoTipo === 'SOPA' ? '6' : '12')}
               placeholderTextColor={COLORS.textMuted}
             />
           </View>
@@ -373,7 +432,7 @@ export const ConfigurarMenuScreen: React.FC = () => {
               <View style={styles.priceInputsRow}>
                 {editTipo === 'SEGUNDO' && (
                   <View style={styles.priceField}>
-                    <Text style={styles.priceLabel}>Precio con sopa (Bs)</Text>
+                    <Text style={styles.priceLabel}>Mesa/Llevar C/sopa (Bs)</Text>
                     <TextInput
                       style={styles.priceInput}
                       value={editPrecioAlmuerzo}
@@ -384,13 +443,42 @@ export const ConfigurarMenuScreen: React.FC = () => {
                 )}
                 <View style={styles.priceField}>
                   <Text style={styles.priceLabel}>
-                    {editTipo === 'SOPA' ? 'Sopa suelta (Bs)' : 'Suelto (Bs)'}
+                    {editTipo === 'SOPA' ? 'Mesa/Llevar Suelta (Bs)' : 'Mesa/Llevar Suelto (Bs)'}
                   </Text>
                   <TextInput
                     style={styles.priceInput}
                     value={editPrecioSuelto}
                     onChangeText={setEditPrecioSuelto}
                     keyboardType="numeric"
+                  />
+                </View>
+              </View>
+
+              <View style={styles.priceInputsRow}>
+                {editTipo === 'SEGUNDO' && (
+                  <View style={styles.priceField}>
+                    <Text style={styles.priceLabel}>Feria C/sopa (Bs)</Text>
+                    <TextInput
+                      style={styles.priceInput}
+                      value={editPrecioAlmuerzoFeria}
+                      onChangeText={setEditPrecioAlmuerzoFeria}
+                      keyboardType="numeric"
+                      placeholder="Igual a Mesa"
+                      placeholderTextColor={COLORS.textMuted}
+                    />
+                  </View>
+                )}
+                <View style={styles.priceField}>
+                  <Text style={styles.priceLabel}>
+                    {editTipo === 'SOPA' ? 'Feria Suelta (Bs)' : 'Feria Suelto (Bs)'}
+                  </Text>
+                  <TextInput
+                    style={styles.priceInput}
+                    value={editPrecioSueltoFeria}
+                    onChangeText={setEditPrecioSueltoFeria}
+                    keyboardType="numeric"
+                    placeholder="Igual a Mesa"
+                    placeholderTextColor={COLORS.textMuted}
                   />
                 </View>
               </View>

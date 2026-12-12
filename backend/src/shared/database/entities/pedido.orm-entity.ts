@@ -9,6 +9,7 @@ import { PedidoItemOrmEntity } from './pedido-item.orm-entity';
 
 export type ModalidadPedido = 'MESA' | 'LLEVAR' | 'FERIA';
 export type EstadoPedido = 'PENDIENTE' | 'DESPACHADO' | 'CANCELADO';
+export type MetodoPago = 'EFECTIVO' | 'QR';
 
 @Entity('pedidos')
 export class PedidoOrmEntity {
@@ -45,6 +46,9 @@ export class PedidoOrmEntity {
   @Column({ type: 'boolean', default: false })
   pagado: boolean;
 
+  @Column({ name: 'metodo_pago', type: 'varchar', length: 20, default: 'EFECTIVO' })
+  metodoPago: MetodoPago;
+
   @Column({ type: 'varchar', length: 20, default: 'PENDIENTE' })
   estado: EstadoPedido;
 
@@ -53,6 +57,12 @@ export class PedidoOrmEntity {
 
   @Column({ name: 'segundos_servidos', type: 'boolean', default: false })
   segundosServidos: boolean;
+
+  @Column({ name: 'sopas_entregadas', type: 'boolean', default: false })
+  sopasEntregadas: boolean;
+
+  @Column({ name: 'segundos_entregados', type: 'boolean', default: false })
+  segundosEntregados: boolean;
 
   @Column({ name: 'platos_recogidos', type: 'boolean', default: false })
   platosRecogidos: boolean;

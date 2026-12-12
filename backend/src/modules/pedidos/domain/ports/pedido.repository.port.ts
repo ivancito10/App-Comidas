@@ -1,4 +1,9 @@
-import { Guarnicion, ModalidadPedido, Pedido } from '../entities/pedido.entity';
+import {
+  Guarnicion,
+  MetodoPago,
+  ModalidadPedido,
+  Pedido,
+} from '../entities/pedido.entity';
 
 export interface CreatePedidoInput {
   modalidad: ModalidadPedido;
@@ -11,6 +16,7 @@ export interface CreatePedidoInput {
   montoPagado?: number | null;
   cambio?: number | null;
   pagado?: boolean;
+  metodoPago?: MetodoPago;
   items: Array<{
     sopaId: string | null;
     segundoId: string | null;
@@ -18,6 +24,7 @@ export interface CreatePedidoInput {
     presa?: string | null;
     notas: string[];
     cantidad: number;
+    paraLlevar?: boolean;
   }>;
 }
 
@@ -25,6 +32,7 @@ export interface CobrarPedidoInput {
   totalFinal: number;
   montoPagado: number | null;
   cambio: number | null;
+  metodoPago?: MetodoPago;
 }
 
 export interface UpdatePedidoInput {
@@ -44,7 +52,9 @@ export abstract class PedidoRepositoryPort {
   abstract findByDateRange(desde: Date, hasta: Date): Promise<Pedido[]>;
   abstract findById(id: string): Promise<Pedido | null>;
   abstract markDespachado(id: string): Promise<Pedido>;
+  abstract deshacerDespacho(id: string): Promise<Pedido>;
   abstract despacharParcial(id: string, tipo: 'SOPA' | 'SEGUNDO'): Promise<Pedido>;
+  abstract entregarParcial(id: string, tipo: 'SOPA' | 'SEGUNDO'): Promise<Pedido>;
   abstract cobrar(id: string, input: CobrarPedidoInput): Promise<Pedido>;
   abstract recogerPlatos(id: string, usuario: string): Promise<Pedido>;
   abstract updatePedido(id: string, input: UpdatePedidoInput): Promise<Pedido>;

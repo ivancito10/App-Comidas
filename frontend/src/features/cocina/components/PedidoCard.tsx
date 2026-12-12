@@ -9,6 +9,7 @@ export type DishFilter = 'TODOS' | 'SOPAS' | 'SEGUNDOS';
 interface PedidoCardProps {
   pedido: Pedido;
   onDespachar: (id: string) => void;
+  onDeshacerDespacho?: (pedido: Pedido) => void;
   onDespacharParcial?: (id: string, tipo: 'SOPA' | 'SEGUNDO') => void;
   onEdit?: (pedido: Pedido) => void;
   onCancel?: (pedido: Pedido) => void;
@@ -16,6 +17,8 @@ interface PedidoCardProps {
   dispatching?: boolean;
   dishFilter?: DishFilter;
   canDispatch?: boolean;
+  onlyParaLlevar?: boolean;
+  onlyEnMesa?: boolean;
 }
 
 const MODALIDAD_STYLES: Record<
@@ -71,6 +74,7 @@ function getResumenPedido(pedido: Pedido): string {
 export const PedidoCard: React.FC<PedidoCardProps> = ({
   pedido,
   onDespachar,
+  onDeshacerDespacho,
   onDespacharParcial,
   onEdit,
   onCancel,
@@ -78,6 +82,8 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
   dispatching = false,
   dishFilter = 'TODOS',
   canDispatch = true,
+  onlyParaLlevar = false,
+  onlyEnMesa = false,
 }) => {
   const theme = MODALIDAD_STYLES[pedido.modalidad];
   const hora = new Date(pedido.creadoEn).toLocaleTimeString([], {
@@ -87,6 +93,12 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
   const resumen = getResumenPedido(pedido);
 
   const visibleItems = pedido.items.filter((item) => {
+    if (onlyParaLlevar && pedido.modalidad !== 'LLEVAR' && !item.paraLlevar) {
+      return false;
+    }
+    if (onlyEnMesa && item.paraLlevar) {
+      return false;
+    }
     if (dishFilter === 'SOPAS') return Boolean(item.sopaNombre);
     if (dishFilter === 'SEGUNDOS') return Boolean(item.segundoNombre);
     return true;
@@ -98,11 +110,14 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
   const hasSegundos = pedido.items.some((i) => Boolean(i.segundoNombre));
   const sopasListas = Boolean(pedido.sopasServidas);
   const segundosListos = Boolean(pedido.segundosServidos);
-  const filteredSectionServed = dishFilter === 'SOPAS'
-    ? sopasListas
-    : dishFilter === 'SEGUNDOS'
-      ? segundosListos
-        : (hasSopas && sopasListas) || (hasSegundos && segundosListos) || pedido.estado === 'DESPACHADO';
+  const allDishesServed =
+    (!hasSopas || sopasListas) && (!hasSegundos || segundosListos);
+  const filteredSectionServed =
+    dishFilter === 'SOPAS'
+      ? sopasListas
+      : dishFilter === 'SEGUNDOS'
+        ? segundosListos
+        : allDishesServed || pedido.estado === 'DESPACHADO';
 
   return (
     <View style={[styles.card, filteredSectionServed && styles.cardServed]}>
@@ -162,18 +177,46 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
         ) : null}
 
         <View style={styles.body}>
-          {visibleItems.map((item, idx) => (
-            <View
-              key={item.id ?? idx}
-              style={[styles.itemBlock, idx > 0 && styles.itemBlockBorder]}
-            >
-              <View style={[styles.qtyBadge, { backgroundColor: theme.softBg }]}>
-                <Text style={[styles.qtyText, { color: theme.accent }]}>
+          {visibleItems.map((item, idx) => {
+            const itemServed =
+              (!item.sopaNombre || sopasListas) &&
+              (!item.segundoNombre || segundosListos) &&
+              Boolean(item.sopaNombre || item.segundoNombre);
+            return (
+              <View
+                key={item.id ?? idx}
+                style={[
+                  styles.itemBlock,
+                  idx > 0 && styles.itemBlockBorder,
+                  item.paraLlevar && styles.itemBlockParaLlevar,
+                  itemServed && !filteredSectionServed && styles.itemBlockServed,
+                ]}
+              >
+              <View
+                style={[
+                  styles.qtyBadge,
+                  {
+                    backgroundColor: item.paraLlevar ? '#E0E7FF' : theme.softBg,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.qtyText,
+                    { color: item.paraLlevar ? '#4338CA' : theme.accent },
+                  ]}
+                >
                   x{item.cantidad}
                 </Text>
               </View>
 
               <View style={styles.itemDetails}>
+                {item.paraLlevar && (
+                  <View style={styles.paraLlevarBadge}>
+                    <Ionicons name="bag-handle-outline" size={11} color="#FFFFFF" />
+                    <Text style={styles.paraLlevarBadgeText}>PARA LLEVAR</Text>
+                  </View>
+                )}
                 {dishFilter !== 'SEGUNDOS' && item.sopaNombre ? (
                   <View style={styles.dishStatusRow}>
                     <Text
@@ -223,7 +266,8 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
                 ) : null}
               </View>
             </View>
-          ))}
+            );
+          })}
         </View>
 
         {pedido.estado === 'PENDIENTE' && (onEdit || onCancel) && (
@@ -267,6 +311,24 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
               </Text>
             </TouchableOpacity>
           ) : null
+        ) : pedido.estado === 'DESPACHADO' ? (
+          canDispatch && onDeshacerDespacho ? (
+            <TouchableOpacity
+              style={[styles.despacharBtn, { backgroundColor: COLORS.warning }]}
+              onPress={() => onDeshacerDespacho(pedido)}
+              disabled={dispatching}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="arrow-undo-outline" size={19} color="#FFFFFF" />
+              <Text style={styles.despacharText}>
+                {dispatching ? 'Retrocediendo...' : 'Retroceder a pendiente'}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.alreadyServed}>
+              <Text style={styles.alreadyServedText}>✓ Despachado</Text>
+            </View>
+          )
         ) : !canDispatch ? (
           <View style={styles.alreadyServed}>
             <Text style={styles.alreadyServedText}>
@@ -328,7 +390,7 @@ export const PedidoCard: React.FC<PedidoCardProps> = ({
               </View>
             )}
 
-            {canDispatch && pedido.estado !== 'DESPACHADO' && <TouchableOpacity
+            {canDispatch && <TouchableOpacity
               style={[styles.despacharBtn, { backgroundColor: theme.accent }]}
               onPress={() => onDespachar(pedido.id)}
               disabled={dispatching}
@@ -624,5 +686,38 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: COLORS.danger,
+  },
+  itemBlockParaLlevar: {
+    backgroundColor: '#EEF2FF',
+    borderLeftWidth: 4,
+    borderLeftColor: '#4338CA',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    marginVertical: 2,
+  },
+  itemBlockServed: {
+    backgroundColor: '#E4E4E7',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    opacity: 0.78,
+  },
+  paraLlevarBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#4338CA',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    marginBottom: 4,
+  },
+  paraLlevarBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.4,
   },
 });

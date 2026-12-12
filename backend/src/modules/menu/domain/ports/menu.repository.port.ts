@@ -7,6 +7,8 @@ export interface UpdatePlatoInput {
   agotado?: boolean;
   precioAlmuerzo?: number;
   precioSuelto?: number;
+  precioAlmuerzoFeria?: number | null;
+  precioSueltoFeria?: number | null;
   presas?: PresaStock[];
   cantidadDisponible?: number | null;
 }
@@ -23,12 +25,16 @@ export abstract class MenuRepositoryPort {
     precioSuelto?: number,
     presas?: PresaStock[],
     cantidadDisponible?: number | null,
+    precioAlmuerzoFeria?: number | null,
+    precioSueltoFeria?: number | null,
   ): Promise<Plato>;
   abstract updatePlato(id: string, input: UpdatePlatoInput): Promise<Plato>;
   abstract updatePrecios(
     id: string,
     precioAlmuerzo?: number,
     precioSuelto?: number,
+    precioAlmuerzoFeria?: number | null,
+    precioSueltoFeria?: number | null,
   ): Promise<Plato>;
   abstract setAgotado(id: string, agotado: boolean): Promise<Plato>;
   abstract setActivoHoy(id: string, activoHoy: boolean): Promise<Plato>;

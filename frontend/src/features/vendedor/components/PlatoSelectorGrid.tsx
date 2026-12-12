@@ -7,12 +7,13 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Plato } from '../../../types/pedido.types';
+import { ModalidadPedido, Plato } from '../../../types/pedido.types';
 import { CARD_SHADOW, COLORS } from '../../../theme/theme';
 
 interface PlatoSelectorGridProps {
   sopas: Plato[];
   segundos: Plato[];
+  modalidad?: ModalidadPedido;
   sopaCounts: Record<string, number>;
   segundoCounts: Record<string, number>;
   onIncrementSopa: (plato: Plato) => void;
@@ -36,6 +37,7 @@ function isOutOfStock(plato: Plato): boolean {
 export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
   sopas,
   segundos,
+  modalidad = 'MESA',
   sopaCounts,
   segundoCounts,
   onIncrementSopa,
@@ -133,7 +135,12 @@ export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
                 {sopa.nombre}
               </Text>
               <View style={styles.metaRow}>
-                <Text style={styles.dishPrice}>{sopa.precioSuelto ?? 6} Bs</Text>
+                <Text style={styles.dishPrice}>
+                  {modalidad === 'FERIA'
+                    ? (sopa.precioSueltoFeria ?? sopa.precioSuelto ?? 6)
+                    : (sopa.precioSuelto ?? 6)}{' '}
+                  Bs
+                </Text>
                 {hasLimit && !agotado && (
                   <Text style={styles.stockText}>
                     {sopa.cantidadDisponible} disp.
@@ -251,7 +258,10 @@ export const PlatoSelectorGrid: React.FC<PlatoSelectorGridProps> = ({
               </Text>
               <View style={styles.metaRow}>
                 <Text style={styles.dishPrice}>
-                  {seg.precioAlmuerzo ?? 15}/{seg.precioSuelto ?? 12} Bs
+                  {modalidad === 'FERIA'
+                    ? `${seg.precioAlmuerzoFeria ?? seg.precioAlmuerzo ?? 15}/${seg.precioSueltoFeria ?? seg.precioSuelto ?? 12}`
+                    : `${seg.precioAlmuerzo ?? 15}/${seg.precioSuelto ?? 12}`}{' '}
+                  Bs
                 </Text>
                 {hasLimit && !agotado && (
                   <Text style={styles.stockText}>

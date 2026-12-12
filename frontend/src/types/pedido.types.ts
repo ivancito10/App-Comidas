@@ -5,6 +5,7 @@ export type Guarnicion = 'ARROZ' | 'FIDEO' | 'MIXTO';
 export type TipoReferencia = 'MESA' | 'CASERA';
 export type RolUsuario = 'FERIA' | 'MESERO' | 'COCINERA';
 export type UsuarioRol = RolUsuario;
+export type MetodoPago = 'EFECTIVO' | 'QR';
 
 export interface PresaStock {
   nombre: string;
@@ -32,6 +33,8 @@ export interface Plato {
   agotado: boolean;
   precioAlmuerzo: number;
   precioSuelto: number;
+  precioAlmuerzoFeria?: number | null;
+  precioSueltoFeria?: number | null;
   presas?: PresaStock[];
   cantidadDisponible?: number | null;
 }
@@ -46,6 +49,7 @@ export interface PedidoItem {
   presa?: string | null;
   notas: string[];
   cantidad: number;
+  paraLlevar?: boolean;
 }
 
 export interface Pedido {
@@ -60,9 +64,12 @@ export interface Pedido {
   montoPagado?: number | null;
   cambio?: number | null;
   pagado?: boolean;
+  metodoPago?: MetodoPago;
   estado: EstadoPedido;
   sopasServidas?: boolean;
   segundosServidos?: boolean;
+  sopasEntregadas?: boolean;
+  segundosEntregados?: boolean;
   platosRecogidos?: boolean;
   recogidoPor?: string | null;
   creadoEn: string;
@@ -80,6 +87,7 @@ export interface CreatePedidoPayload {
   montoPagado?: number | null;
   cambio?: number | null;
   pagado?: boolean;
+  metodoPago?: MetodoPago;
   items: Array<{
     sopaId: string | null;
     segundoId: string | null;
@@ -87,6 +95,7 @@ export interface CreatePedidoPayload {
     presa?: string | null;
     notas: string[];
     cantidad: number;
+    paraLlevar?: boolean;
   }>;
 }
 

@@ -46,6 +46,7 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
         presa: item.presa ?? null,
         notas: item.notas ?? [],
         cantidad: item.cantidad,
+        paraLlevar: Boolean(item.paraLlevar),
       })),
       row.vendedorNombre ?? null,
       Number(row.totalCalculado ?? 0),
@@ -61,6 +62,9 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
       (row as any).usuarioId ?? null,
       Boolean(row.platosRecogidos),
       row.recogidoPor ?? null,
+      Boolean(row.sopasEntregadas),
+      Boolean(row.segundosEntregados),
+      row.metodoPago ?? 'EFECTIVO',
     );
   }
 
@@ -185,6 +189,7 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
         montoPagado: input.montoPagado ?? null,
         cambio: input.cambio ?? null,
         pagado: input.pagado ?? false,
+        metodoPago: input.metodoPago ?? 'EFECTIVO',
         estado: 'PENDIENTE',
       });
       const savedPedido = await queryRunner.manager.save(pedidoEntity);
@@ -200,6 +205,7 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
           presa: item.presa ?? null,
           notas: item.notas,
           cantidad: item.cantidad,
+          paraLlevar: Boolean(item.paraLlevar),
         }),
       );
       await queryRunner.manager.save(itemEntities);
@@ -247,6 +253,7 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
             presa: item.presa ?? null,
             notas: item.notas,
             cantidad: item.cantidad,
+            paraLlevar: Boolean(item.paraLlevar),
           }),
         );
         await queryRunner.manager.save(newEntities);
@@ -254,6 +261,7 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
 
       let recalculatedTotal: number | undefined = input.totalCalculado;
       if (recalculatedTotal === undefined && input.items && input.items.length > 0) {
+        const isFeria = (input.modalidad ?? existing.modalidad) === 'FERIA';
         const sopasPrices: number[] = [];
         const segundosPrices: Array<{ almuerzo: number; suelto: number }> = [];
         for (const item of input.items) {
@@ -262,15 +270,27 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
             const sopa = await queryRunner.manager.findOne(PlatoOrmEntity, {
               where: { id: item.sopaId },
             });
-            const p = Number(sopa?.precioSuelto ?? 6);
+            const p = Number(
+              isFeria
+                ? (sopa?.precioSueltoFeria ?? sopa?.precioSuelto ?? 6)
+                : (sopa?.precioSuelto ?? 6),
+            );
             for (let i = 0; i < qty; i++) sopasPrices.push(p);
           }
           if (item.segundoId) {
             const seg = await queryRunner.manager.findOne(PlatoOrmEntity, {
               where: { id: item.segundoId },
             });
-            const almuerzo = Number(seg?.precioAlmuerzo ?? 15);
-            const suelto = Number(seg?.precioSuelto ?? 12);
+            const almuerzo = Number(
+              isFeria
+                ? (seg?.precioAlmuerzoFeria ?? seg?.precioAlmuerzo ?? 15)
+                : (seg?.precioAlmuerzo ?? 15),
+            );
+            const suelto = Number(
+              isFeria
+                ? (seg?.precioSueltoFeria ?? seg?.precioSuelto ?? 12)
+                : (seg?.precioSuelto ?? 12),
+            );
             for (let i = 0; i < qty; i++) {
               segundosPrices.push({ almuerzo, suelto });
             }
@@ -468,6 +488,41 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
     return this.toDomain(updated);
   }
 
+  async deshacerDespacho(id: string): Promise<Pedido> {
+    await this.repo.update(
+      { id },
+      {
+        estado: 'PENDIENTE',
+        sopasServidas: false,
+        segundosServidos: false,
+        sopasEntregadas: false,
+        segundosEntregados: false,
+      },
+    );
+    const updated = await this.repo.findOneOrFail({
+      where: { id },
+      relations: ['items', 'items.sopa', 'items.segundo'],
+    });
+    return this.toDomain(updated);
+  }
+
+  async entregarParcial(
+    id: string,
+    tipo: 'SOPA' | 'SEGUNDO',
+  ): Promise<Pedido> {
+    await this.repo.update(
+      { id },
+      tipo === 'SOPA'
+        ? { sopasEntregadas: true }
+        : { segundosEntregados: true },
+    );
+    const updated = await this.repo.findOneOrFail({
+      where: { id },
+      relations: ['items', 'items.sopa', 'items.segundo'],
+    });
+    return this.toDomain(updated);
+  }
+
   async despacharParcial(
     id: string,
     tipo: 'SOPA' | 'SEGUNDO',
@@ -481,18 +536,11 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
     const nextSegundos =
       tipo === 'SEGUNDO' ? true : Boolean(current.segundosServidos);
 
-    const hasSopas = (current.items ?? []).some((i) => Boolean(i.sopaId));
-    const hasSegundos = (current.items ?? []).some((i) => Boolean(i.segundoId));
-
-    const allServed =
-      (!hasSopas || nextSopas) && (!hasSegundos || nextSegundos);
-
     await this.repo.update(
       { id },
       {
         sopasServidas: nextSopas,
         segundosServidos: nextSegundos,
-        ...(allServed ? { estado: 'DESPACHADO' } : {}),
       },
     );
 
@@ -527,6 +575,7 @@ export class PostgresPedidoRepository extends PedidoRepositoryPort {
         montoPagado: input.montoPagado,
         cambio: input.cambio,
         pagado: true,
+        metodoPago: input.metodoPago ?? 'EFECTIVO',
       },
     );
     const updated = await this.repo.findOneOrFail({
